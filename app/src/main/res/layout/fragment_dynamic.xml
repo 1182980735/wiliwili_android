@@ -79,9 +79,10 @@
                     app:tabBackground="@drawable/bg_wiliwili_page_tab"
                     app:tabIndicatorColor="?attr/blblAccent"
                     app:tabIndicatorFullWidth="false"
-                    app:tabMode="fixed"
-                    app:tabPaddingEnd="16dp"
-                    app:tabPaddingStart="16dp"
+                    app:tabMode="scrollable"
+                    app:tabGravity="start"
+                    app:tabPaddingEnd="8dp"
+                    app:tabPaddingStart="8dp"
                     app:tabSelectedTextColor="?attr/blblAccent"
                     app:tabTextAppearance="@style/TextAppearance.Blbl.Tab"
                     app:tabTextColor="?attr/blblOnPageBackdropSecondary" />
@@ -91,16 +92,15 @@
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:layout_marginStart="8dp"
-                    android:background="?attr/blblAccentContainer"
+                    android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:paddingHorizontal="14dp"
+                    android:paddingHorizontal="10dp"
                     android:stateListAnimator="@animator/blbl_focus_scale"
                     android:text="发布"
-                    android:textColor="?attr/blblAccent"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:textColor="?attr/blblOnPageBackdropSecondary"
+                    android:textSize="14sp" />
             </LinearLayout>
 
             <View
