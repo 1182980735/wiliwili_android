@@ -14,6 +14,8 @@
 
 - 动态 Tab 收紧间距，标签改为“全部 / 视频 / 其他”
 - “发布”按钮改为普通 Tab 样式，移除粉色背景
+- Tab 最小宽度归零、内边距缩小到 4dp
+- 发布按钮复用 Tab 的 TextAppearance 字号和字体
 
 - 基于 0.39 最终动态结构重新发布
 - 全部 / 视频 / 其他动态三 Tab
@@ -297,5 +299,5 @@
 APK SHA-256:
 
 ```text
-f89be6a328600f9a165c427d5e2e6e91d86325e524ee03782d56c6258c06902c
+b74ced6c3e647edc88ac69089fc1c90e29bb1e5dd30be4ce0ddbfbfda1b6a9e1
 ```
