@@ -164,6 +164,20 @@ class DanmakuView @JvmOverloads constructor(
         configProvider = provider
     }
 
+    /**
+     * 立即把配置下发到渲染引擎，并强制一次重绘。
+     *
+     * onDraw 里的 `cfg != lastConfig` 比对是"被动生效"路径：配置被异步投递到 action 线程后，
+     * 如果画面静止、或当前没有新弹幕需要重建缓存，就不会再有一次 invalidate，
+     * 表现为"播放器设置里改了弹幕字号/透明度，画面没变化"。
+     * 设置面板修改渲染参数后应走这里，保证立刻生效。
+     */
+    fun applyConfigNow(cfg: DanmakuConfig) {
+        lastConfig = cfg
+        player.updateConfig(cfg)
+        postInvalidate()
+    }
+
     fun setDanmakus(list: List<Danmaku>) {
         player.setDanmakus(list)
         invalidate()

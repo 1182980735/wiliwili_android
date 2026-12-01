@@ -38,6 +38,16 @@ object BiliClient {
     /** 跳过Origin头的自定义Header */
     private const val HDR_SKIP_ORIGIN = "X-Blbl-Skip-Origin"
 
+    /** HTTP 304 Not Modified */
+    private const val HTTP_NOT_MODIFIED = 304
+
+    /** 命中无 body 的 304 时用于强制回源的请求头 */
+    private val NO_CACHE_HEADERS =
+        mapOf(
+            "Cache-Control" to "no-cache, no-store, max-age=0",
+            "Pragma" to "no-cache",
+        )
+
     /** 是否记录HTTP请求日志 */
     private const val LOG_HTTP_REQUESTS = false
 
@@ -321,21 +331,37 @@ object BiliClient {
 
     /**
      * 发送GET请求并返回字节数组
+     *
+     * 304 处理：部分网络环境（车机/运营商代理/CDN 边缘节点）会对同一个 URL 回 `304 Not Modified`，
+     * 但 OkHttp 未配置磁盘缓存、本地也没有对应实体，此时响应体为空。
+     * 直接抛异常会让调用方（弹幕分段 dmSeg 等）拿不到数据并被重试放大。
+     * 这里改为：304 且无 body 时追加 no-cache 头强制再取一次。
      */
     suspend fun getBytes(url: String, headers: Map<String, String> = emptyMap(), noCookies: Boolean = false): ByteArray {
-        val reqBuilder = Request.Builder().url(url)
-        for ((k, v) in headers) reqBuilder.header(k, v)
-        val res = clientFor(url, noCookies = noCookies).newCall(reqBuilder.build()).await()
-        res.use { r ->
-            val bytes = withContext(Dispatchers.IO) { r.body?.bytes() ?: ByteArray(0) }
-            if (!r.isSuccessful) {
-                // 某些网络/代理可能返回非2xx状态码（如304）但仍然附带响应体；
-                // 当响应体可用时优先使用，以避免破坏弹幕分段解析等流程。
-                if (bytes.isNotEmpty()) return bytes
-                throw IOException("HTTP ${r.code} ${r.message}")
+        suspend fun fetch(extraHeaders: Map<String, String>): Pair<Int, ByteArray> {
+            val reqBuilder = Request.Builder().url(url)
+            for ((k, v) in headers) reqBuilder.header(k, v)
+            for ((k, v) in extraHeaders) reqBuilder.header(k, v)
+            val res = clientFor(url, noCookies = noCookies).newCall(reqBuilder.build()).await()
+            res.use { r ->
+                val bytes = withContext(Dispatchers.IO) { r.body?.bytes() ?: ByteArray(0) }
+                return r.code to bytes
             }
-            return bytes
         }
+
+        val (code, first) = fetch(emptyMap())
+        if (code in 200..299) return first
+        // 某些网络/代理可能返回非2xx状态码（如304）但仍然附带响应体；
+        // 当响应体可用时优先使用，以避免破坏弹幕分段解析等流程。
+        if (first.isNotEmpty()) return first
+        if (code == HTTP_NOT_MODIFIED) {
+            AppLog.w(TAG, "HTTP 304 without body, retry with no-cache url=${url.take(160)}")
+            val (retryCode, retry) = fetch(NO_CACHE_HEADERS)
+            if (retry.isNotEmpty()) return retry
+            if (retryCode in 200..299) return retry
+            throw IOException("HTTP $retryCode (no-cache retry after 304)")
+        }
+        throw IOException("HTTP $code")
     }
 
     /**

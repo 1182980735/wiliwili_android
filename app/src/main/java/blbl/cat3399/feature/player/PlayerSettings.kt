@@ -389,7 +389,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 value = !session.danmaku.showHighLikeIcon,
                 updateDanmaku = { copy(showHighLikeIcon = it) },
                 syncToGlobal = { danmakuShowHighLikeIcon = it },
-                afterApplied = { binding.danmakuView.invalidate() },
+                afterApplied = { applyDanmakuConfigNow() },
             )
         PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED ->
             toggleDanmakuReloadSettingFlag(
@@ -785,6 +785,10 @@ private inline fun <T> PlayerActivity.showSettingsChoiceDialog(
     ) { which, _ ->
         options.getOrNull(which)?.let(onPicked)
     }
+}
+
+internal fun PlayerActivity.applyDanmakuConfigNow() {
+    binding.danmakuView.applyConfigNow(session.danmaku.toConfig())
 }
 
 private fun PlayerActivity.refreshSettingsPanel() {
@@ -1210,7 +1214,7 @@ internal fun PlayerActivity.showDanmakuOpacityDialog() {
             value = picked.coerceIn(0.05f, 1.0f),
             updateDanmaku = { copy(opacity = it) },
             syncToGlobal = { danmakuOpacity = it },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1230,7 +1234,7 @@ internal fun PlayerActivity.showDanmakuTextSizeDialog() {
             value = picked.toFloat().coerceIn(10f, 60f),
             updateDanmaku = { copy(textSizeSp = it) },
             syncToGlobal = { danmakuTextSizeSp = it },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1247,7 +1251,7 @@ internal fun PlayerActivity.showDanmakuSpeedDialog() {
             value = picked.coerceIn(1, 10),
             updateDanmaku = { copy(speedLevel = it) },
             syncToGlobal = { danmakuSpeed = it },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1267,7 +1271,7 @@ internal fun PlayerActivity.showDanmakuAreaDialog() {
             value = AppPrefs.normalizeDanmakuArea(picked.first),
             updateDanmaku = { copy(area = it) },
             syncToGlobal = { danmakuArea = it },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1284,7 +1288,7 @@ internal fun PlayerActivity.showDanmakuStrokeWidthDialog() {
             value = picked,
             updateDanmaku = { copy(strokeWidthPx = it) },
             syncToGlobal = { danmakuStrokeWidthPx = it },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1302,7 +1306,7 @@ internal fun PlayerActivity.showDanmakuFontWeightDialog() {
             value = picked,
             updateDanmaku = { copy(fontWeight = it) },
             syncToGlobal = { danmakuFontWeight = it.prefValue },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }
@@ -1320,7 +1324,7 @@ internal fun PlayerActivity.showDanmakuLaneDensityDialog() {
             value = picked,
             updateDanmaku = { copy(laneDensity = it) },
             syncToGlobal = { danmakuLaneDensity = it.prefValue },
-            afterApplied = { binding.danmakuView.invalidate() },
+            afterApplied = { applyDanmakuConfigNow() },
         )
     }
 }

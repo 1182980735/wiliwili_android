@@ -3304,8 +3304,11 @@ object BiliApi {
                     ?: article.optJSONArray("covers")?.optString(0, "")?.trim()?.takeIf { it.isNotBlank() }
                     ?: archive.optString("cover", "").trim().takeIf { it.isNotBlank() }
             val safeCover = cover?.takeIf { it.isNotBlank() && it.lowercase() != "null" }
-            if (safeSummary == null && rawTitle == "动态") {
-                AppLog.w("DynamicArticle", "missing content id=$id type=${item.optString("type")}")
+            if (safeSummary == null && safeCover == null && rawTitle == "动态") {
+                // 没有正文、没有封面、标题也只能落到兜底值时，产出的是一张不可读的空卡片，
+                // 直接跳过而不是塞进列表（常见于 DYNAMIC_TYPE_AV / DYNAMIC_TYPE_LIVE_RCMD 的残缺条目）。
+                AppLog.w("DynamicArticle", "skip empty card id=$id type=${item.optString("type")}")
+                continue
             }
             val stat = dynamicModule(modulesRaw, "module_stat") ?: JSONObject()
             val user = author.optJSONObject("user") ?: JSONObject()
@@ -3404,7 +3407,19 @@ object BiliApi {
         val hasMore = data.optBoolean("has_more", false)
         return withContext(Dispatchers.Default) {
             val cards = parseDynamicVideoCards(items)
-            val articles = parseDynamicArticleCards(items)
+            // 只把图文/文章/转发/纯文字类条目交给文章解析器：
+            // 之前直接把全部 items 传进去，会让 AV / LIVE_RCMD 等视频类动态走图文分支并产出空卡片。
+            val articleItems =
+                JSONArray().also { arr ->
+                    for (index in 0 until items.length()) {
+                        val item = items.optJSONObject(index) ?: continue
+                        val type = item.optString("type")
+                        if (type in ARTICLE_DYNAMIC_TYPES || type in DRAW_DYNAMIC_TYPES || type in FORWARD_DYNAMIC_TYPES) {
+                            arr.put(item)
+                        }
+                    }
+                }
+            val articles = parseDynamicArticleCards(articleItems)
             val next = data.optString("offset", "").takeIf { it.isNotBlank() }
             val nextOffset = if (hasMore) next else null
             DynamicFeedPage(

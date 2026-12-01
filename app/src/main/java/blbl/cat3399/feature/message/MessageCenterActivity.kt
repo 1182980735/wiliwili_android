@@ -24,6 +24,7 @@ import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.BaseActivity
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.databinding.ActivityMessageCenterBinding
+import blbl.cat3399.feature.login.QrLoginActivity
 import blbl.cat3399.feature.video.VideoDetailActivity
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
@@ -49,6 +50,7 @@ class MessageCenterActivity : BaseActivity() {
     private var chatEndSeqno: Long? = null
     private lateinit var chatAdapter: ChatMessageAdapter
     private val cache: Array<List<MessageCenterItem>?> = arrayOfNulls(4)
+    private var lastLoggedIn: Boolean = false
     private val chatScrollListener =
         object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -93,6 +95,9 @@ class MessageCenterActivity : BaseActivity() {
         }
         binding.messageScrim.setOnClickListener { finish() }
         binding.btnMessageClose.setOnClickListener { finish() }
+        binding.tvMessageHint.setOnClickListener {
+            if (!BiliClient.cookies.hasSessData()) startActivity(Intent(this, QrLoginActivity::class.java))
+        }
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -114,6 +119,18 @@ class MessageCenterActivity : BaseActivity() {
             },
         )
         tabs.getTabAt(0)?.select()
+        lastLoggedIn = BiliClient.cookies.hasSessData()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从扫码登录页返回后，登录态变化需要重新拉取当前 Tab。
+        val loggedIn = BiliClient.cookies.hasSessData()
+        if (loggedIn != lastLoggedIn) {
+            lastLoggedIn = loggedIn
+            cache.fill(null)
+            loadTab(selectedTab, force = true)
+        }
     }
 
     override fun onDestroy() {
@@ -133,6 +150,12 @@ class MessageCenterActivity : BaseActivity() {
 
     private fun loadTab(index: Int, force: Boolean = false) {
         selectedTab = index
+        // 未登录时接口固定返回 code=-101（账号未登录），提前拦截，避免刷错误日志。
+        if (!BiliClient.cookies.hasSessData()) {
+            adapter.submit(emptyList())
+            updateHint(show = true, text = "请先登录后查看消息，点击此处登录")
+            return
+        }
         val cached = cache[index]
         if (cached != null && force.not()) {
             adapter.submit(cached)
