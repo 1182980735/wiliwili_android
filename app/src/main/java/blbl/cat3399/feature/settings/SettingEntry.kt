@@ -98,6 +98,8 @@ enum class SettingId(
     DanmakuShowHighLikeIcon("danmaku_show_high_like_icon"),
     DanmakuAiShieldEnabled("danmaku_ai_shield_enabled"),
     DanmakuAiShieldLevel("danmaku_ai_shield_level"),
+    DanmakuMinLevel("danmaku_min_level"),
+    DanmakuLocalShieldRules("danmaku_local_shield_rules"),
     DanmakuAllowScroll("danmaku_allow_scroll"),
     DanmakuAllowTop("danmaku_allow_top"),
     DanmakuAllowBottom("danmaku_allow_bottom"),

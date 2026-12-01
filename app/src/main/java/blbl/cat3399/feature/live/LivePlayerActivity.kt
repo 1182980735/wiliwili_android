@@ -38,6 +38,8 @@ import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.Danmaku
+import blbl.cat3399.core.model.DanmakuShield
+import blbl.cat3399.core.model.DanmakuShieldLocalRules
 import blbl.cat3399.core.model.LiveSuperChat
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -198,6 +200,7 @@ class LivePlayerActivity : BaseActivity() {
     private var messageClient: LiveMessageClient? = null
     private var liveDanmakuBaseUptimeMs: Long = 0L
     private var liveDanmakuLastAppendMs: Int = Int.MIN_VALUE
+    private var liveDanmakuShield: DanmakuShield? = null
     private var temporarySuperChatPreviewStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -250,6 +253,7 @@ class LivePlayerActivity : BaseActivity() {
                     speedLevel = prefs.danmakuSpeed,
                     area = prefs.danmakuArea,
                     laneDensity = DanmakuLaneDensity.fromPrefValue(prefs.danmakuLaneDensity),
+                    minLevel = prefs.danmakuMinLevel,
                 ),
                 debugEnabled = prefs.playerDebugEnabled,
             )
@@ -498,6 +502,8 @@ class LivePlayerActivity : BaseActivity() {
         PlayerUiMode.applyLive(this, binding)
         initTouchGestures()
         consumeTransientPlaybackResumeIfNeeded()
+        // 从设置页返回后重新读取本地屏蔽规则与等级过滤配置。
+        liveDanmakuShield = null
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1729,6 +1735,26 @@ class LivePlayerActivity : BaseActivity() {
         return safeMs
     }
 
+    private fun buildLiveDanmakuShield(): DanmakuShield {
+        val prefs = BiliClient.prefs
+        return DanmakuShield(
+            // 直播复用 App 设置里的全局等级过滤配置。
+            minLevel = prefs.danmakuMinLevel,
+            keywords = DanmakuShieldLocalRules.mergeKeywords(local = prefs.danmakuLocalKeywords),
+            regexes = DanmakuShieldLocalRules.compileRegexes(prefs.danmakuLocalRegexes),
+            blockedUserMidHashes = prefs.danmakuBlockedMidHashes,
+        )
+    }
+
+    private fun currentLiveDanmakuShield(): DanmakuShield {
+        return liveDanmakuShield ?: buildLiveDanmakuShield().also { liveDanmakuShield = it }
+    }
+
+    fun reloadLiveDanmakuShield() {
+        liveDanmakuShield = buildLiveDanmakuShield()
+        binding.danmakuView.invalidate()
+    }
+
     private fun appendLiveDanmakuEvent(ev: LiveMessageClient.LiveDanmakuEvent) {
         if (!session.danmaku.enabled) return
         if (player == null) return
@@ -1741,9 +1767,11 @@ class LivePlayerActivity : BaseActivity() {
                 text = ev.text,
                 color = ev.color,
                 fontSize = 25,
-                weight = 0,
+                // 直播消息不携带发送者等级，按最高等级处理，避免等级过滤误杀全部直播弹幕。
+                weight = 10,
                 attr = 0,
             )
+        if (!currentLiveDanmakuShield().allow(d)) return
         binding.danmakuView.appendDanmakus(listOf(d), maxItems = 2000, alreadySorted = true)
     }
 
@@ -2369,6 +2397,7 @@ class LivePlayerActivity : BaseActivity() {
                 speedLevel = BiliClient.prefs.danmakuSpeed,
                 area = BiliClient.prefs.danmakuArea,
                 laneDensity = DanmakuLaneDensity.fromPrefValue(BiliClient.prefs.danmakuLaneDensity),
+                minLevel = BiliClient.prefs.danmakuMinLevel,
             ),
         val debugEnabled: Boolean = BiliClient.prefs.playerDebugEnabled,
     )

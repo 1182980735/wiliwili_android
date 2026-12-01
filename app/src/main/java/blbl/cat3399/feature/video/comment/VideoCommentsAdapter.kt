@@ -26,6 +26,7 @@ internal class VideoCommentsAdapter(
     private val onTouchClick: (VideoCommentItem) -> Unit = {},
     private val onPictureClick: (VideoCommentItem, Int) -> Unit,
     private val onLongClick: (VideoCommentItem) -> Boolean = { false },
+    private val onAvatarLongClick: (VideoCommentItem) -> Boolean = { false },
 ) : RecyclerView.Adapter<VideoCommentsAdapter.Vh>() {
     private val items = ArrayList<VideoCommentItem>()
     private val requestedNotePictures = HashSet<Long>()
@@ -95,6 +96,7 @@ internal class VideoCommentsAdapter(
             onTouchClick = onTouchClick,
             onPictureClick = onPictureClick,
             onLongClick = onLongClick,
+            onAvatarLongClick = onAvatarLongClick,
         )
     }
 
@@ -122,6 +124,7 @@ internal class VideoCommentsAdapter(
             onTouchClick: (VideoCommentItem) -> Unit,
             onPictureClick: (VideoCommentItem, Int) -> Unit,
             onLongClick: (VideoCommentItem) -> Boolean,
+            onAvatarLongClick: (VideoCommentItem) -> Boolean,
         ) {
             boundRpid = item.rpid
             rootClickFromTouch = false
@@ -190,6 +193,9 @@ internal class VideoCommentsAdapter(
             }
 
             ImageLoader.loadInto(binding.ivAvatar, ImageUrl.avatar(item.avatarUrl))
+            binding.ivAvatar.setOnLongClickListener {
+                onAvatarLongClick(item)
+            }
 
             binding.root.setOnTouchListener { _, event ->
                 when (event.actionMasked) {

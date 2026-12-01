@@ -85,6 +85,8 @@ internal fun danmakuFontWeightText(value: DanmakuFontWeight): String = SettingsT
 
 internal fun aiLevelText(level: Int): String = SettingsText.aiLevelText(level)
 
+internal fun danmakuMinLevelText(level: Int): String = SettingsText.danmakuMinLevelText(level)
+
 internal fun normalizeUrl(url: String): String {
     val u = url.trim()
     return when {

@@ -76,6 +76,7 @@ import blbl.cat3399.core.api.video.VideoTrack
 import blbl.cat3399.core.api.SponsorBlockApi
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.DanmakuShield
+import blbl.cat3399.core.model.DanmakuShieldLocalRules
 import blbl.cat3399.core.model.VideoCard
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -891,6 +892,7 @@ class PlayerActivity : BaseActivity() {
                 showHighLikeIcon = prefs.danmakuShowHighLikeIcon,
                 aiShieldEnabled = prefs.danmakuAiShieldEnabled,
                 aiShieldLevel = prefs.danmakuAiShieldLevel,
+                minLevel = prefs.danmakuMinLevel,
                 allowScroll = prefs.danmakuAllowScroll,
                 allowTop = prefs.danmakuAllowTop,
                 allowBottom = prefs.danmakuAllowBottom,
@@ -3735,6 +3737,7 @@ class PlayerActivity : BaseActivity() {
                 null
             }
             val setting = dmView?.setting
+            val prefs = BiliClient.prefs
             val shield = DanmakuShield(
                 allowScroll = danmakuSession.allowScroll && (setting?.allowScroll ?: true),
                 allowTop = danmakuSession.allowTop && (setting?.allowTop ?: true),
@@ -3743,9 +3746,22 @@ class PlayerActivity : BaseActivity() {
                 allowSpecial = danmakuSession.allowSpecial && (setting?.allowSpecial ?: true),
                 aiEnabled = danmakuSession.aiShieldEnabled || (setting?.aiEnabled ?: false),
                 aiLevel = maxOf(danmakuSession.aiShieldLevel, setting?.aiLevel ?: 0),
-                keywords = userFilter?.keywords.orEmpty(),
-                regexes = userFilter?.regexes.orEmpty(),
-                blockedUserMidHashes = userFilter?.blockedUserMidHashes.orEmpty(),
+                minLevel = danmakuSession.minLevel,
+                keywords =
+                    DanmakuShieldLocalRules.mergeKeywords(
+                        remote = userFilter?.keywords.orEmpty(),
+                        local = prefs.danmakuLocalKeywords,
+                    ),
+                regexes =
+                    DanmakuShieldLocalRules.mergeRegexes(
+                        remote = userFilter?.regexes.orEmpty(),
+                        local = DanmakuShieldLocalRules.compileRegexes(prefs.danmakuLocalRegexes),
+                    ),
+                blockedUserMidHashes =
+                    DanmakuShieldLocalRules.mergeBlockedUserMidHashes(
+                        remote = userFilter?.blockedUserMidHashes.orEmpty(),
+                        local = prefs.danmakuBlockedMidHashes,
+                    ),
             )
             val segmentTotal = dmView?.segmentTotal?.takeIf { it > 0 } ?: 0
             val segmentSizeMs = dmView?.segmentPageSizeMs?.takeIf { it > 0 }?.toInt() ?: DANMAKU_DEFAULT_SEGMENT_MS

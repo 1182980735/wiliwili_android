@@ -90,6 +90,10 @@ internal fun PlayerActivity.initSidePanels() {
                     videoCommentsController?.refresh()
                 }
             },
+            onDanmakuUserBlocked = {
+                // 屏蔽用户写入本地规则后立即重建 shield，当前弹幕立刻生效。
+                reloadDanmakuForCurrentSession()
+            },
         )
 }
 

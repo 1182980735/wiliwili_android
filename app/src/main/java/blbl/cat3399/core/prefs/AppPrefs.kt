@@ -232,6 +232,22 @@ class AppPrefs(context: Context) {
         get() = prefs.getInt(KEY_DANMAKU_AI_LEVEL, 0)
         set(value) = prefs.edit().putInt(KEY_DANMAKU_AI_LEVEL, value.coerceIn(0, 10)).apply()
 
+    var danmakuMinLevel: Int
+        get() = prefs.getInt(KEY_DANMAKU_MIN_LEVEL, 0).coerceIn(0, 10)
+        set(value) = prefs.edit().putInt(KEY_DANMAKU_MIN_LEVEL, value.coerceIn(0, 10)).apply()
+
+    var danmakuLocalKeywords: List<String>
+        get() = loadStringList(KEY_DANMAKU_LOCAL_KEYWORDS)
+        set(value) = saveStringList(KEY_DANMAKU_LOCAL_KEYWORDS, normalizeStringList(value))
+
+    var danmakuLocalRegexes: List<String>
+        get() = loadStringList(KEY_DANMAKU_LOCAL_REGEXES)
+        set(value) = saveStringList(KEY_DANMAKU_LOCAL_REGEXES, normalizeStringList(value))
+
+    var danmakuBlockedMidHashes: Set<String>
+        get() = loadStringSet(KEY_DANMAKU_BLOCKED_MID_HASHES)
+        set(value) = saveStringSet(KEY_DANMAKU_BLOCKED_MID_HASHES, value)
+
     var danmakuFollowBiliShield: Boolean
         get() = prefs.getBoolean(KEY_DANMAKU_FOLLOW_BILI_SHIELD, true)
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_FOLLOW_BILI_SHIELD, value).apply()
@@ -973,6 +989,30 @@ class AppPrefs(context: Context) {
         prefs.edit().putString(key, arr.toString()).apply()
     }
 
+    private fun loadStringSet(key: String): Set<String> {
+        val raw = prefs.getString(key, null) ?: return emptySet()
+        if (raw.isBlank()) return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = LinkedHashSet<String>(arr.length().coerceAtLeast(0))
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i, "").trim().lowercase(java.util.Locale.US)
+                if (s.isNotBlank()) out.add(s)
+            }
+            out
+        }.getOrDefault(emptySet())
+    }
+
+    private fun saveStringSet(key: String, value: Set<String>) {
+        val arr = JSONArray()
+        val seen = LinkedHashSet<String>(value.size * 2)
+        for (raw in value) {
+            val v = raw.trim().lowercase(java.util.Locale.US)
+            if (v.isNotBlank() && seen.add(v)) arr.put(v)
+        }
+        prefs.edit().putString(key, arr.toString()).apply()
+    }
+
     private fun normalizeStringList(value: List<String>): List<String> {
         if (value.isEmpty()) return emptyList()
         val out = ArrayList<String>(value.size)
@@ -1099,6 +1139,10 @@ class AppPrefs(context: Context) {
         private const val KEY_DANMAKU_ALLOW_SPECIAL = "danmaku_allow_special"
         private const val KEY_DANMAKU_AI_ENABLED = "danmaku_ai_enabled"
         private const val KEY_DANMAKU_AI_LEVEL = "danmaku_ai_level"
+        private const val KEY_DANMAKU_MIN_LEVEL = "danmaku_min_level"
+        private const val KEY_DANMAKU_LOCAL_KEYWORDS = "danmaku_local_keywords"
+        private const val KEY_DANMAKU_LOCAL_REGEXES = "danmaku_local_regexes"
+        private const val KEY_DANMAKU_BLOCKED_MID_HASHES = "danmaku_blocked_mid_hashes"
         private const val KEY_DANMAKU_FOLLOW_BILI_SHIELD = "danmaku_follow_bili_shield"
         private const val KEY_DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
         private const val KEY_DANMAKU_OPACITY = "danmaku_opacity"

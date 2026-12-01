@@ -1180,6 +1180,23 @@ class SettingsInteractionHandler(
                 }
             }
 
+            SettingId.DanmakuMinLevel -> {
+                val options = PlaybackSettingChoices.danmakuMinLevels
+                showChoiceDialog(
+                    title = "弹幕等级过滤",
+                    items = options.map { SettingsText.danmakuMinLevelText(it) },
+                    current = SettingsText.danmakuMinLevelText(prefs.danmakuMinLevel),
+                ) { selected ->
+                    val idx = options.indexOfFirst { SettingsText.danmakuMinLevelText(it) == selected }
+                    if (idx >= 0) prefs.danmakuMinLevel = options[idx]
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.DanmakuLocalShieldRules -> {
+                activity.startActivity(Intent(activity, DanmakuShieldActivity::class.java))
+            }
+
             SettingId.DanmakuAllowScroll -> {
                 prefs.danmakuAllowScroll = !prefs.danmakuAllowScroll
                 renderer.refreshSection(entry.id)

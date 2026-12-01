@@ -15,6 +15,7 @@ data class DanmakuShield(
     val allowSpecial: Boolean = true,
     val aiEnabled: Boolean = false,
     val aiLevel: Int = 3,
+    val minLevel: Int = 0,
     val keywords: List<String> = emptyList(),
     val regexes: List<Regex> = emptyList(),
     val blockedUserMidHashes: Set<String> = emptySet(),
@@ -25,10 +26,11 @@ data class DanmakuShield(
      * 按以下顺序进行过滤判断：
      * 1. 弹幕类型过滤（滚动/顶部/底部/特殊）
      * 2. 颜色过滤（仅黑白）
-     * 3. AI权重过滤
-     * 4. 屏蔽用户过滤
-     * 5. 关键词过滤
-     * 6. 正则表达式过滤
+     * 3. 弹幕等级过滤（发送者等级下限，0 表示不过滤）
+     * 4. AI权重过滤
+     * 5. 屏蔽用户过滤
+     * 6. 关键词过滤
+     * 7. 正则表达式过滤
      *
      * @param danmaku 待判断的弹幕
      * @return true表示允许显示，false表示应被屏蔽
@@ -49,6 +51,8 @@ data class DanmakuShield(
             val isWhite = (rgb == 0) || (rgb == 0xFFFFFF)
             if (!isWhite) return false
         }
+
+        if (minLevel > 0 && danmaku.weight < minLevel) return false
 
         if (aiEnabled) {
             val level = aiLevel.coerceIn(0, 10).let { if (it == 0) 3 else it }

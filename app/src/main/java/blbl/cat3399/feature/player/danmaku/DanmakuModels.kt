@@ -64,6 +64,7 @@ data class DanmakuSessionSettings(
     val showHighLikeIcon: Boolean = true,
     val aiShieldEnabled: Boolean = false,
     val aiShieldLevel: Int = 3,
+    val minLevel: Int = 0,
     val allowScroll: Boolean = true,
     val allowTop: Boolean = true,
     val allowBottom: Boolean = true,

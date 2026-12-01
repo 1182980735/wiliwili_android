@@ -64,6 +64,7 @@ internal object PlayerSettingKeys {
     const val DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
     const val DANMAKU_AI_SHIELD_ENABLED = "danmaku_ai_shield_enabled"
     const val DANMAKU_AI_SHIELD_LEVEL = "danmaku_ai_shield_level"
+    const val DANMAKU_MIN_LEVEL = "danmaku_min_level"
     const val DANMAKU_ALLOW_SCROLL = "danmaku_allow_scroll"
     const val DANMAKU_ALLOW_TOP = "danmaku_allow_top"
     const val DANMAKU_ALLOW_BOTTOM = "danmaku_allow_bottom"
@@ -398,6 +399,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 syncToGlobal = { danmakuAiShieldEnabled = it },
             )
         PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL -> showDanmakuAiShieldLevelDialog()
+        PlayerSettingKeys.DANMAKU_MIN_LEVEL -> showDanmakuMinLevelDialog()
         PlayerSettingKeys.DANMAKU_ALLOW_SCROLL ->
             toggleDanmakuReloadSettingFlag(
                 current = session.danmaku.allowScroll,
@@ -601,6 +603,7 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_SHOW_HIGH_LIKE_ICON, "显示高赞弹幕图标", session.danmaku.showHighLikeIcon.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", session.danmaku.aiShieldEnabled.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL, "智能云屏蔽等级", aiLevelText(session.danmaku.aiShieldLevel)),
+        settingItem(PlayerSettingKeys.DANMAKU_MIN_LEVEL, "弹幕等级过滤", danmakuMinLevelText(session.danmaku.minLevel)),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SCROLL, "允许滚动弹幕", session.danmaku.allowScroll.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_TOP, "允许顶部悬停弹幕", session.danmaku.allowTop.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, "允许底部悬停弹幕", session.danmaku.allowBottom.switchText()),
@@ -1325,6 +1328,24 @@ internal fun PlayerActivity.showDanmakuLaneDensityDialog() {
             updateDanmaku = { copy(laneDensity = it) },
             syncToGlobal = { danmakuLaneDensity = it.prefValue },
             afterApplied = { applyDanmakuConfigNow() },
+        )
+    }
+}
+
+internal fun PlayerActivity.showDanmakuMinLevelDialog() {
+    val options = PlaybackSettingChoices.danmakuMinLevels
+    val current = options.indexOf(session.danmaku.minLevel.coerceIn(0, 10)).takeIf { it >= 0 } ?: 0
+    showSettingsChoiceDialog(
+        title = "弹幕等级过滤",
+        options = options,
+        checkedIndex = current,
+        label = { danmakuMinLevelText(it) },
+    ) { picked ->
+        applyDanmakuSettingValue(
+            value = picked.coerceIn(0, 10),
+            updateDanmaku = { copy(minLevel = it) },
+            syncToGlobal = { danmakuMinLevel = it },
+            afterApplied = { reloadDanmakuForCurrentSession() },
         )
     }
 }

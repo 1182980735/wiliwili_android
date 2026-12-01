@@ -496,6 +496,22 @@ class SettingsRenderer(
                     SettingEntry(SettingId.DanmakuShowHighLikeIcon, "显示高赞弹幕图标", if (prefs.danmakuShowHighLikeIcon) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAiShieldLevel, "智能云屏蔽等级", SettingsText.aiLevelText(prefs.danmakuAiShieldLevel), null),
+                    SettingEntry(
+                        SettingId.DanmakuMinLevel,
+                        "弹幕等级过滤",
+                        SettingsText.danmakuMinLevelText(prefs.danmakuMinLevel),
+                        "只显示发送者等级不低于该值的弹幕",
+                    ),
+                    SettingEntry(
+                        SettingId.DanmakuLocalShieldRules,
+                        "弹幕屏蔽词管理",
+                        SettingsText.localShieldSummary(
+                            keywordCount = prefs.danmakuLocalKeywords.size,
+                            regexCount = prefs.danmakuLocalRegexes.size,
+                            userCount = prefs.danmakuBlockedMidHashes.size,
+                        ),
+                        "本地关键词 / 正则 / 屏蔽用户，与云端屏蔽同时生效",
+                    ),
                     SettingEntry(SettingId.DanmakuAllowScroll, "允许滚动弹幕", if (prefs.danmakuAllowScroll) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowTop, "允许顶部悬停弹幕", if (prefs.danmakuAllowTop) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowBottom, "允许底部悬停弹幕", if (prefs.danmakuAllowBottom) "开" else "关", null),

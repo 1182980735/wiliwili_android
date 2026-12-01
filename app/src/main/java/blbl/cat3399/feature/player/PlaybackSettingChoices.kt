@@ -30,4 +30,5 @@ internal object PlaybackSettingChoices {
         listOf(DanmakuLaneDensity.Sparse, DanmakuLaneDensity.Standard, DanmakuLaneDensity.Dense)
     val danmakuSpeeds: List<Int> = (1..10).toList()
     val aiShieldLevels: List<Int> = (1..10).toList()
+    val danmakuMinLevels: List<Int> = (0..10).toList()
 }

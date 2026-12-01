@@ -44,6 +44,7 @@ internal class VideoCommentsPanelController(
     private val isActive: () -> Boolean,
     private val onTotalCountChanged: ((Int) -> Unit)? = null,
     private val onComposeComment: (() -> Unit)? = null,
+    private val onDanmakuUserBlocked: (() -> Unit)? = null,
 ) {
     private val dataSource = VideoCommentDataSource(upMidProvider)
     private var commentSort: Int = VIDEO_COMMENT_SORT_HOT
@@ -231,6 +232,7 @@ internal class VideoCommentsPanelController(
                 onTouchClick = { item -> onRootCommentTouchClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = false) },
                 onLongClick = { item -> onRootCommentLongClick(item) },
+                onAvatarLongClick = { item -> onCommentAvatarLongClick(item) },
             )
         views.comments.adapter = commentsAdapter
         views.comments.layoutManager = LinearLayoutManager(context)
@@ -258,6 +260,7 @@ internal class VideoCommentsPanelController(
                 onClick = { item -> onThreadCommentClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = true) },
                 onLongClick = { item -> onThreadCommentLongClick(item) },
+                onAvatarLongClick = { item -> onCommentAvatarLongClick(item) },
             )
         views.thread.adapter = threadAdapter
         views.thread.layoutManager = LinearLayoutManager(context)
@@ -370,6 +373,12 @@ internal class VideoCommentsPanelController(
         val activity = context as? ComponentActivity ?: return false
         val oid = oidProvider()?.takeIf { it > 0L } ?: return false
         showCommentActionDialog(activity, oid, item) { refresh() }
+        return true
+    }
+
+    private fun onCommentAvatarLongClick(item: VideoCommentItem): Boolean {
+        if (!isActive()) return false
+        blockCommentAuthorDanmaku(context, item, onDanmakuUserBlocked)
         return true
     }
 

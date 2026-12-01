@@ -56,6 +56,23 @@ class DanmakuShieldTest {
     }
 
     @Test
+    fun allow_should_block_by_minLevel() {
+        val dm =
+            Danmaku(
+                timeMs = 0,
+                mode = 1,
+                text = "hello",
+                color = 0,
+                fontSize = 25,
+                weight = 3,
+            )
+        assertFalse(DanmakuShield(minLevel = 5).allow(dm))
+        assertTrue(DanmakuShield(minLevel = 3).allow(dm))
+        assertTrue(DanmakuShield(minLevel = 0).allow(dm))
+        assertTrue(DanmakuShield().allow(dm))
+    }
+
+    @Test
     fun allow_should_block_by_user_midHash() {
         val shield = DanmakuShield(blockedUserMidHashes = setOf("59417e95"))
         val hitLower =

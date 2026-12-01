@@ -100,6 +100,20 @@ object SettingsText {
             level.coerceIn(1, 10).toString()
         }
 
+    fun danmakuMinLevelText(level: Int): String {
+        val v = level.coerceIn(0, 10)
+        return if (v <= 0) "不过滤" else "Lv$v 以上"
+    }
+
+    fun localShieldSummary(
+        keywordCount: Int,
+        regexCount: Int,
+        userCount: Int,
+    ): String {
+        if (keywordCount <= 0 && regexCount <= 0 && userCount <= 0) return "未设置"
+        return "词 $keywordCount / 正则 $regexCount / 用户 $userCount"
+    }
+
     fun gridSpanText(span: Int): String = if (span <= 0) "自动" else span.toString()
 
     fun followingListOrderText(prefValue: String): String =

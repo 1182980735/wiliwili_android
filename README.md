@@ -159,6 +159,8 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - [x] 内嵌播放器抽成 BlblPlayerEngine，IjkPlayer 同画质兜底并内置原生库
 - [x] 主壳三入口侧栏、首页搜索框、底部手柄提示栏
 - [x] 参考截图级浅色首页/动态/我的重构
+- [x] 弹幕等级过滤（播放器 / 设置页 / 直播共用全局配置）
+- [x] 本地弹幕屏蔽词管理（关键词 / 正则 / 屏蔽用户 + 评论长按头像屏蔽）
 - [x] 播放器与接口链路实测
 
 来源与使用边界见 [SOURCE_RECORD.md](SOURCE_RECORD.md)。
