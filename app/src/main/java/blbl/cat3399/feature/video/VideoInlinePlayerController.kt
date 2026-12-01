@@ -21,6 +21,8 @@ import blbl.cat3399.core.api.video.VideoPlayRequest
 import blbl.cat3399.core.api.video.VideoPlayStream
 import blbl.cat3399.core.api.video.VideoTrack
 import blbl.cat3399.core.model.Danmaku
+import blbl.cat3399.core.model.DanmakuShield
+import blbl.cat3399.core.model.DanmakuShieldLocalRules
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -821,9 +823,14 @@ internal class VideoInlinePlayerController(
             scope.launch {
                 val segmentCount =
                     ((totalDurationMs.coerceAtLeast(1L) / 360_000L) + 1L).toInt().coerceIn(1, 2)
+                // 内嵌播放器没有独立的会话级设置，直接复用 App 全局弹幕配置，
+                // 与全屏播放器保持同一套屏蔽规则（等级 / 关键词 / 正则 / 屏蔽用户）。
+                val shield = buildInlineDanmakuShield()
                 val all = ArrayList<Danmaku>()
                 for (segment in 1..segmentCount) {
-                    runCatching { BiliApi.dmSeg(cid, segment) }.getOrNull()?.let { all.addAll(it) }
+                    runCatching { BiliApi.dmSeg(cid, segment) }.getOrNull()?.let { list ->
+                        all.addAll(if (shield == null) list else list.filter(shield::allow))
+                    }
                 }
                 withContext(Dispatchers.Main) {
                     val current = headerAdapter.inlinePlayerViews() ?: return@withContext
@@ -832,6 +839,30 @@ internal class VideoInlinePlayerController(
                 }
             }
     }
+    /** 用 App 全局弹幕配置构造内嵌播放器的屏蔽规则。 */
+    private fun buildInlineDanmakuShield(): DanmakuShield {
+        val prefs = BiliClient.prefs
+        return DanmakuShield(
+            allowScroll = prefs.danmakuAllowScroll,
+            allowTop = prefs.danmakuAllowTop,
+            allowBottom = prefs.danmakuAllowBottom,
+            allowColor = prefs.danmakuAllowColor,
+            allowSpecial = prefs.danmakuAllowSpecial,
+            aiEnabled = prefs.danmakuAiShieldEnabled,
+            aiLevel = prefs.danmakuAiShieldLevel,
+            minLevel = prefs.danmakuMinLevel,
+            keywords = DanmakuShieldLocalRules.mergeKeywords(local = prefs.danmakuLocalKeywords),
+            regexes = DanmakuShieldLocalRules.compileRegexes(prefs.danmakuLocalRegexes),
+            blockedUserMidHashes = prefs.danmakuBlockedMidHashes,
+        )
+    }
+
+    /** 本地屏蔽规则变化后重新拉取并过滤当前内嵌弹幕。 */
+    fun reloadDanmaku() {
+        val cid = lastCid ?: return
+        loadDanmaku(cid, durationMs)
+    }
+
     private fun danmakuConfig(): DanmakuConfig {
         val prefs = BiliClient.prefs
         return DanmakuConfig(

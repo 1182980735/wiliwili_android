@@ -501,6 +501,10 @@ class VideoDetailActivity : BaseActivity() {
                         commentsController?.refresh()
                     }
                 },
+                onDanmakuUserBlocked = {
+                    // 屏蔽规则变化后重新过滤内嵌播放器弹幕，避免详情页仍显示被屏蔽内容。
+                    inlinePlayerController?.reloadDanmaku()
+                },
             )
         selectRightPanelTab(0)
         updateRightTabTitles()
@@ -1682,6 +1686,9 @@ class VideoDetailActivity : BaseActivity() {
                                 showAddCommentDialog(this@VideoDetailActivity, requestAid) {
                                     controller?.refresh()
                                 }
+                            },
+                            onDanmakuUserBlocked = {
+                                inlinePlayerController?.reloadDanmaku()
                             },
                         )
 
