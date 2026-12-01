@@ -161,6 +161,11 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - [x] 参考截图级浅色首页/动态/我的重构
 - [x] 弹幕等级过滤（播放器 / 设置页 / 直播共用全局配置）
 - [x] 本地弹幕屏蔽词管理（关键词 / 正则 / 屏蔽用户 + 评论长按头像屏蔽）
+- [x] 图片浏览页（动态多图左右切换与缩放）
+- [x] 按键说明页（固定键位 + 当前自定义绑定）
+- [x] 番剧/影视评分入口
+- [x] PGC 索引页（排序 / 年份 / 完结状态筛选）
+- [x] release 签名脚本与 GitHub Actions CI
 - [x] 播放器与接口链路实测
 
 来源与使用边界见 [SOURCE_RECORD.md](SOURCE_RECORD.md)。

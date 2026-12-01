@@ -196,6 +196,18 @@
             android:name=".feature.settings.DanmakuShieldActivity"
             android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".feature.settings.ShortcutGuideActivity"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
+            android:name=".feature.gallery.ImageGalleryActivity"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
+            android:name=".feature.home.PgcFilterActivity"
+            android:screenOrientation="sensorLandscape" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

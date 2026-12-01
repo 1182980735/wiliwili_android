@@ -1502,6 +1502,46 @@ object BiliApi {
      * @param seasonId 番剧季ID
      * @return 关注操作结果
      */
+    /**
+     * 提交番剧/影视评分（1..10）
+     *
+     * 走 web 端同一套写接口约定：POST 表单 season_id + score + csrf（bili_jct）。
+     * 说明：该端点无法从 bilibili-API-collect 复核（上游仓库已清空），
+     * 若线上行为变化，只需调整这里的 URL 与表单字段，调用方无需改动。
+     *
+     * @return 服务端返回的提示文案（可能为空）
+     */
+    suspend fun seasonScoreSubmit(seasonId: Long, score: Int): String? {
+        val safeSeasonId = seasonId.takeIf { it > 0L } ?: error("seasonId required")
+        val safeScore = score.coerceIn(1, 10)
+
+        WebCookieMaintainer.ensureWebFingerprintCookies()
+        WebCookieMaintainer.ensureBuvidActiveOncePerDay()
+        val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty().trim()
+        if (csrf.isBlank()) throw BiliApiException(apiCode = -111, apiMessage = "missing_csrf")
+
+        val url = "https://api.bilibili.com/pgc/web/season/score"
+        val form =
+            mapOf(
+                "season_id" to safeSeasonId.toString(),
+                "score" to safeScore.toString(),
+                "csrf" to csrf,
+            )
+        val json =
+            BiliClient.postFormJson(
+                url,
+                form = form,
+                headers = piliWebHeaders(targetUrl = url, includeCookie = true),
+                noCookies = true,
+            )
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            val msg = json.optString("message", json.optString("msg", ""))
+            throw BiliApiException(apiCode = code, apiMessage = msg)
+        }
+        return json.optJSONObject("result")?.optString("toast")?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun pgcFollowAdd(seasonId: Long): PgcFollowActionResult {
         return pgcFollowAction(
             url = "https://api.bilibili.com/pgc/web/follow/add",
@@ -1909,6 +1949,96 @@ object BiliApi {
             }
 
         return CursorPage(items = items, hasNext = hasNext, nextCursor = nextCursor)
+    }
+
+    data class PgcIndexPage(
+        val items: List<BangumiSeason>,
+        val page: Int,
+        val hasNext: Boolean,
+        val total: Int,
+    )
+
+    /**
+     * PGC 索引（番剧/影视筛选）
+     *
+     * 参数与 web 端番剧索引页一致，未选条件统一传 -1。
+     * 说明：该端点同样无法从 bilibili-API-collect 复核，解析全部走宽松读取，
+     * 字段或参数变化时只需调整本方法。
+     *
+     * @param seasonType 1=番剧 2=电影 3=纪录片 4=国创 5=电视剧 7=综艺
+     * @param order 排序：0=默认 2=更新 3=评分 4=开播时间
+     * @param year 年份，-1 表示不限
+     * @param isFinish -1=不限 1=完结 0=连载
+     */
+    suspend fun pgcSeasonIndex(
+        seasonType: Int,
+        order: Int = 0,
+        year: Int = -1,
+        isFinish: Int = -1,
+        page: Int = 1,
+        pageSize: Int = 20,
+    ): PgcIndexPage {
+        val safePage = page.coerceAtLeast(1)
+        val params =
+            linkedMapOf(
+                "season_type" to seasonType.toString(),
+                "st" to "1",
+                "sort" to "0",
+                "page" to safePage.toString(),
+                "season_version" to "-1",
+                "spoken_language_type" to "-1",
+                "area" to "-1",
+                "is_finish" to isFinish.toString(),
+                "copyright" to "-1",
+                "season_status" to "-1",
+                "season_month" to "-1",
+                "year" to year.toString(),
+                "style_id" to "-1",
+                "order" to order.toString(),
+                "pagesize" to pageSize.toString(),
+            )
+        val url = BiliClient.withQuery("https://api.bilibili.com/pgc/season/index/result", params)
+        val json = BiliClient.getJson(url, headers = mapOf("Referer" to "https://www.bilibili.com/"))
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        val result = json.optJSONObject("result") ?: json.optJSONObject("data") ?: JSONObject()
+        val list = result.optJSONArray("list") ?: result.optJSONArray("data") ?: JSONArray()
+        val total = result.optInt("total", 0)
+        val items =
+            withContext(Dispatchers.Default) {
+                val out = ArrayList<BangumiSeason>(list.length())
+                val seen = HashSet<Long>()
+                for (i in 0 until list.length()) {
+                    val obj = list.optJSONObject(i) ?: continue
+                    val seasonId = obj.optLong("season_id", 0L).takeIf { it > 0L } ?: continue
+                    if (!seen.add(seasonId)) continue
+                    val title = obj.optString("title", "").trim()
+                    if (title.isBlank()) continue
+                    out.add(
+                        BangumiSeason(
+                            seasonId = seasonId,
+                            seasonTypeName = obj.optInt("season_type", 0).takeIf { it > 0 }?.let(::pgcSeasonTypeName),
+                            title = title,
+                            coverUrl = obj.optString("cover", "").trim().takeIf { it.isNotBlank() },
+                            badge = normalizeBadgeText(obj.optString("index_show").ifBlank { obj.optString("badge") }),
+                            badgeEp = normalizeBadgeText(obj.optString("order")),
+                            progressText =
+                                obj.optString("index_show", "").trim().takeIf { it.isNotBlank() }
+                                    ?: obj.optString("desc", "").trim().takeIf { it.isNotBlank() },
+                            totalCount = null,
+                            lastEpIndex = null,
+                            lastEpId = null,
+                            newestEpIndex = null,
+                            isFinish = obj.optInt("is_finish", -1).takeIf { it >= 0 }?.let { it == 1 },
+                        ),
+                    )
+                }
+                out
+            }
+        val hasNext = items.isNotEmpty() && (total <= 0 || safePage * pageSize < total)
+        return PgcIndexPage(items = items, page = safePage, hasNext = hasNext, total = total)
     }
 
     suspend fun pgcBangumiPage(cursor: String? = null, build: Int = PGC_PAGE_BUILD_DEFAULT): CursorPage<BangumiSeason> {

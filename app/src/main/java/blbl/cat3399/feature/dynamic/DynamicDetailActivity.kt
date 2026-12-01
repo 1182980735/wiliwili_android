@@ -22,6 +22,7 @@ import blbl.cat3399.core.ui.BaseActivity
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.databinding.ActivityDynamicDetailBinding
+import blbl.cat3399.feature.gallery.ImageGalleryActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -133,6 +134,12 @@ class DynamicDetailActivity : BaseActivity() {
             text = d.title; setTextColor(MaterialColorsOnSurface()); textSize = 21f
             setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, 10, 0, 0)
         })
+        // 同一动态内的图片共用一组图库数据，点击任意一张都能左右切换。
+        val galleryUrls =
+            buildList {
+                d.contentBlocks.forEach { addAll(it.imageUrls) }
+                addAll(d.imageUrls)
+            }.filter { it.isNotBlank() }.distinct()
         if (d.contentBlocks.isNotEmpty()) {
             d.contentBlocks.forEach { block ->
                 block.imageUrls.forEach { url ->
@@ -141,6 +148,7 @@ class DynamicDetailActivity : BaseActivity() {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(0, 12, 0, 0)
                         ImageLoader.loadInto(this, ImageUrl.original(url))
+                        setOnClickListener { openImageGallery(galleryUrls, url) }
                     })
                 }
                 block.text?.takeIf { it.isNotBlank() }?.let { text ->
@@ -168,6 +176,7 @@ class DynamicDetailActivity : BaseActivity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setPadding(0, 12, 0, 0)
                     ImageLoader.loadInto(this, ImageUrl.original(url))
+                    setOnClickListener { openImageGallery(galleryUrls, url) }
                 })
             }
         }
@@ -175,6 +184,15 @@ class DynamicDetailActivity : BaseActivity() {
         if (stats.isNotBlank()) content.addView(TextView(this).apply {
             text = stats; setTextColor(Color.GRAY); textSize = 12f; setPadding(0, 12, 0, 0)
         })
+    }
+
+    private fun openImageGallery(
+        urls: List<String>,
+        currentUrl: String,
+    ) {
+        if (urls.isEmpty()) return
+        val start = urls.indexOf(currentUrl).coerceAtLeast(0)
+        startActivity(ImageGalleryActivity.intent(this, urls, start))
     }
 
     private fun loadComments(force: Boolean = false) {

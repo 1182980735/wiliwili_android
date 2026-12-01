@@ -4,6 +4,15 @@ plugins {
     id("com.google.protobuf")
 }
 
+/** 读取 keystore/release.env 这类 KEY=VALUE 文件（忽略空行与 # 注释），用于本地 release 签名。 */
+fun readEnvFile(file: java.io.File): Map<String, String> {
+    if (!file.exists()) return emptyMap()
+    return file.readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains('=') }
+        .associate { line -> line.substringBefore('=').trim() to line.substringAfter('=').trim() }
+}
+
 android {
     namespace = "blbl.cat3399"
     compileSdk = 36
@@ -29,8 +38,8 @@ android {
         applicationId = "com.anhuihl.wiliwili.android"
         minSdk = 21
         targetSdk = 36
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 43
-        versionName = project.findProperty("versionName") as String? ?: "0.43"
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 44
+        versionName = project.findProperty("versionName") as String? ?: "0.44"
         buildConfigField("String", "GITEE_LOG_TOKEN", buildConfigString(giteeLogToken))
 
         vectorDrawables {
@@ -47,13 +56,34 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // release 签名：优先读环境变量 / gradle -P 参数，其次读 keystore/release.env（本地文件，不入库）。
+        // keystore 由 scripts/gen_release_keystore.sh 生成；文件缺失时 release 构建回退到 debug 签名，
+        // 保证新机器与 CI 上 assembleRelease 不会直接失败（会打印警告）。
+        val releaseKeystore = rootProject.file("keystore/release.keystore")
+        val releaseEnv = readEnvFile(rootProject.file("keystore/release.env"))
+        fun releaseSecret(name: String): String? = propOrEnv(name) ?: releaseEnv[name]
+
         create("release") {
-            storeFile = rootProject.file("keystore/release.keystore")
-            storePassword = propOrEnv("RELEASE_STORE_PASSWORD")
-            keyAlias = propOrEnv("RELEASE_KEY_ALIAS")
-            keyPassword = propOrEnv("RELEASE_KEY_PASSWORD")
+            if (releaseKeystore.exists()) {
+                storeFile = releaseKeystore
+                storePassword = releaseSecret("RELEASE_STORE_PASSWORD")
+                keyAlias = releaseSecret("RELEASE_KEY_ALIAS")
+                keyPassword = releaseSecret("RELEASE_KEY_PASSWORD")
+            }
         }
     }
+
+    val hasReleaseKeystore = rootProject.file("keystore/release.keystore").exists()
+    val releaseSigning =
+        if (hasReleaseKeystore) {
+            signingConfigs.getByName("release")
+        } else {
+            logger.lifecycle(
+                "[wiliwili] keystore/release.keystore 不存在，release 构建将使用 debug 签名。" +
+                    "正式发版前请执行 scripts/gen_release_keystore.sh 生成签名文件。",
+            )
+            signingConfigs.getByName("debug")
+        }
 
     buildTypes {
         debug {
@@ -62,7 +92,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = releaseSigning
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -101,22 +131,18 @@ android {
 
 protobuf {
     protoc {
+        // protoc 本体的 osx-aarch_64 产物是正确的 arm64 可执行文件，可以继续在线解析。
         artifact = "com.google.protobuf:protoc:3.25.3"
     }
-    plugins {
-        register("grpc") {
-            artifact = "io.grpc:protoc-gen-grpc-java:1.72.0"
-        }
-    }
+    // 注意：这里不再注册 grpc 插件。
+    // protoc-gen-grpc-java 的 osx-aarch_64 产物在 Maven Central 上实际是 x86_64 二进制，
+    // 在没有 Rosetta 的 Apple Silicon 上无法执行，会让 release 构建直接失败。
+    // 因此 3 个 gRPC 存根（bilibili.*.v1/v2 的 *Grpc.java）已随源码提交在 app/src/main/java/bilibili/ 下。
+    // 若 proto 中的 service 定义发生变化，需要手工用可执行该插件的环境重新生成并覆盖这三个文件。
     generateProtoTasks {
         all().forEach { task ->
             task.builtins {
                 register("java") {
-                    option("lite")
-                }
-            }
-            task.plugins {
-                register("grpc") {
                     option("lite")
                 }
             }

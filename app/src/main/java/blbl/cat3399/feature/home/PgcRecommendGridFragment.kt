@@ -133,6 +133,28 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
                 }
         }
 
+        // 只有番剧/影视推荐页提供索引入口；搜索结果页复用同一布局时保持隐藏。
+        val filterSeasonType =
+            when (source) {
+                PgcGridSource.BangumiRecommend -> 1
+                PgcGridSource.CinemaRecommend -> 2
+                else -> null
+            }
+        if (filterSeasonType != null) {
+            binding.btnFilter.visibility = View.VISIBLE
+            binding.btnFilter.setOnClickListener {
+                startActivity(
+                    PgcFilterActivity.intent(
+                        requireContext(),
+                        filterSeasonType,
+                        if (filterSeasonType == 1) "番剧索引" else "影视索引",
+                    ),
+                )
+            }
+        } else {
+            binding.btnFilter.visibility = View.GONE
+        }
+
         binding.recycler.adapter = adapter
         binding.recycler.setHasFixedSize(true)
         binding.recycler.layoutManager = GridLayoutManager(requireContext(), spanCountForPgc())

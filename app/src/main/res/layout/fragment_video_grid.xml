@@ -1,17 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/swipe_refresh"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="?attr/blblContentBackground">
+    android:layout_height="match_parent">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler"
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipe_refresh"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="?attr/blblContentBackground">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:padding="8dp" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- PGC 索引入口：仅番剧/影视推荐页显示，其余复用本布局的页面保持隐藏。 -->
+    <ImageButton
+        android:id="@+id/btn_filter"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:background="?attr/blblFocusBgRound"
+        android:contentDescription="筛选"
         android:focusable="true"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:padding="8dp" />
-</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_chevron_down"
+        android:visibility="gone"
+        app:tint="?attr/blblOnPageBackdrop" />
+
+</FrameLayout>

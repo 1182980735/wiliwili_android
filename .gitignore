@@ -1,5 +1,7 @@
 .gradle/
 .gradle-home/
+# release 签名文件与密码，禁止入库
+keystore/
 app/build/
 build/
 local.properties

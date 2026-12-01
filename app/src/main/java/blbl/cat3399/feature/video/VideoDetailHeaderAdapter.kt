@@ -76,6 +76,8 @@ class VideoDetailHeaderAdapter(
     private val onSeasonOrderClick: () -> Unit,
     private val onPartCardClick: (card: VideoCard, index: Int) -> Unit,
     private val onSeasonCardClick: (card: VideoCard, index: Int) -> Unit,
+    /** 非空时 meta 行可点击，用于番剧详情的评分入口。 */
+    private val onMetaClick: (() -> Unit)? = null,
 ) : RecyclerView.Adapter<VideoDetailHeaderAdapter.Vh>() {
     private var holderRef: WeakReference<Vh>? = null
     private var forcedCoverHeightPx: Int = 0
@@ -307,6 +309,7 @@ class VideoDetailHeaderAdapter(
             onSeasonOrderClick = onSeasonOrderClick,
             onPartCardClick = onPartCardClick,
             onSeasonCardClick = onSeasonCardClick,
+            onMetaClick = onMetaClick,
             onDescExpandClick = {
                 if (descExpanded) {
                     false
@@ -395,6 +398,7 @@ class VideoDetailHeaderAdapter(
         private val onPartCardClick: (card: VideoCard, index: Int) -> Unit,
         private val onSeasonCardClick: (card: VideoCard, index: Int) -> Unit,
         private val onDescExpandClick: () -> Boolean,
+        private val onMetaClick: (() -> Unit)?,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var partsSelectedKey: String? = null
         private var seasonSelectedKey: String? = null
@@ -535,6 +539,9 @@ class VideoDetailHeaderAdapter(
             val safeMeta = metaText?.trim().takeIf { !it.isNullOrBlank() }
             binding.tvMeta.isVisible = safeMeta != null
             binding.tvMeta.text = safeMeta.orEmpty()
+            binding.tvMeta.isClickable = onMetaClick != null
+            binding.tvMeta.isFocusable = onMetaClick != null
+            binding.tvMeta.setOnClickListener { onMetaClick?.invoke() }
 
             applyCoverContainerRatio(usePosterCover)
 

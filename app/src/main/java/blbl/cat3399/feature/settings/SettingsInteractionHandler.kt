@@ -1197,6 +1197,10 @@ class SettingsInteractionHandler(
                 activity.startActivity(Intent(activity, DanmakuShieldActivity::class.java))
             }
 
+            SettingId.ShortcutGuide -> {
+                activity.startActivity(Intent(activity, ShortcutGuideActivity::class.java))
+            }
+
             SettingId.DanmakuAllowScroll -> {
                 prefs.danmakuAllowScroll = !prefs.danmakuAllowScroll
                 renderer.refreshSection(entry.id)

@@ -456,6 +456,12 @@ class SettingsRenderer(
                         "播放时按指定按键执行动作或切换播放设置（再按一次切回上次值）",
                     ),
                     SettingEntry(
+                        SettingId.ShortcutGuide,
+                        "按键说明",
+                        "查看固定按键与当前自定义绑定",
+                        "播放器固定按键 + 你已配置的自定义快捷键",
+                    ),
+                    SettingEntry(
                         SettingId.PlayerAudioBalance,
                         "音频平衡",
                         AudioBalanceLevel.fromPrefValue(prefs.playerAudioBalanceLevel).label,

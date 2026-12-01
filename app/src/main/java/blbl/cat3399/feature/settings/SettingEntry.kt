@@ -75,6 +75,7 @@ enum class SettingId(
     PlayerAudioBalance("player_audio_balance"),
     PlayerOsdButtons("player_osd_buttons"),
     PlayerCustomShortcuts("player_custom_shortcuts"),
+    ShortcutGuide("shortcut_guide"),
     PlayerDebugEnabled("player_debug_enabled"),
     DynamicFollowingRecentUpdateDotEnabled("dynamic_following_recent_update_dot_enabled"),
     PlayerDoubleBackToExit("player_double_back_to_exit"),

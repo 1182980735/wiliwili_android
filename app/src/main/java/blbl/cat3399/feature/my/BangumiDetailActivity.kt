@@ -22,6 +22,7 @@ import blbl.cat3399.core.ui.BaseActivity
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.core.ui.ThemeColor
 import blbl.cat3399.core.ui.cloneInUserScale
+import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.ui.smoothScrollToPositionStart
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.core.util.pgcAccessBadgeTextOf
@@ -65,6 +66,7 @@ class BangumiDetailActivity : BaseActivity() {
 
     private var isFollowed: Boolean? = null
     private var followActionJob: Job? = null
+    private var scoreSubmitting: Boolean = false
 
     private var episodeOrderReversed: Boolean = false
     private var extrasOrderReversed: Boolean = false
@@ -188,6 +190,7 @@ class BangumiDetailActivity : BaseActivity() {
                         }
                     playEpisodeCard(card, listKind = "extra", startPositionMs = startPositionMs)
                 },
+                onMetaClick = { showSeasonScoreDialog() },
             )
 
         binding.recycler.layoutManager = LinearLayoutManager(this)
@@ -199,6 +202,44 @@ class BangumiDetailActivity : BaseActivity() {
         applyHeader()
         binding.recycler.post { headerAdapter.requestFocusPlay() }
     }
+
+    /** 点击头部信息行给本番剧打分（1..10）。 */
+    private fun showSeasonScoreDialog() {
+        val seasonId = resolvedSeasonId ?: seasonIdArg
+        if (seasonId == null || seasonId <= 0L) {
+            AppToast.show(this, "缺少 seasonId")
+            return
+        }
+        if (!BiliClient.cookies.hasSessData()) {
+            AppToast.show(this, "请先登录后再评分")
+            return
+        }
+        val scores = (1..10).toList()
+        AppPopup.singleChoice(
+            context = this,
+            title = "给本剧打分",
+            items = scores.map { scoreLabel(it) },
+            checkedIndex = -1,
+        ) { index, _ ->
+            val score = scores.getOrNull(index) ?: return@singleChoice
+            scoreSubmitting = true
+            lifecycleScope.launch {
+                try {
+                    val toast = BiliApi.seasonScoreSubmit(seasonId = seasonId, score = score)
+                    AppToast.show(this@BangumiDetailActivity, toast ?: "评分成功：${scoreLabel(score)}")
+                    load(showRefreshing = false)
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    AppLog.w("BangumiDetail", "score submit failed seasonId=$seasonId score=$score", t)
+                    AppToast.showLong(this@BangumiDetailActivity, "评分失败：${t.message ?: "未知错误"}")
+                } finally {
+                    scoreSubmitting = false
+                }
+            }
+        }
+    }
+
+    private fun scoreLabel(score: Int): String = "$score 分"
 
     private fun smoothScrollHeaderToTop() {
         if (!this::binding.isInitialized) return
