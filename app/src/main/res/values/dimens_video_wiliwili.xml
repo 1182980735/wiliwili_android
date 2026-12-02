@@ -38,7 +38,8 @@
     <dimen name="wiliwili_detail_desc_corner_radius">12dp</dimen>
     <dimen name="wiliwili_detail_desc_padding_h">6dp</dimen>
     <dimen name="wiliwili_detail_desc_padding_v">5dp</dimen>
-    <dimen name="wiliwili_detail_desc_text_size">9sp</dimen>
+    <!-- 与 meta 行（wiliwili_detail_meta_text_size）保持一致，9sp 在横屏下偏小。 -->
+    <dimen name="wiliwili_detail_desc_text_size">10sp</dimen>
     <dimen name="wiliwili_detail_action_corner_radius">10dp</dimen>
     <dimen name="wiliwili_detail_primary_height">40dp</dimen>
     <dimen name="wiliwili_detail_primary_min_width">96dp</dimen>
