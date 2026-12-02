@@ -23,11 +23,11 @@
     <!-- PGC 时间表入口：仅番剧/影视推荐页显示。 -->
     <ImageButton
         android:id="@+id/btn_timeline"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="68dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="84dp"
+        android:layout_marginBottom="72dp"
         android:background="?attr/blblFocusBgRound"
         android:contentDescription="时间表"
         android:focusable="true"
@@ -40,10 +40,11 @@
     <!-- PGC 索引入口：仅番剧/影视推荐页显示，其余复用本布局的页面保持隐藏。 -->
     <ImageButton
         android:id="@+id/btn_filter"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="12dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="72dp"
         android:background="?attr/blblFocusBgRound"
         android:contentDescription="筛选"
         android:focusable="true"
