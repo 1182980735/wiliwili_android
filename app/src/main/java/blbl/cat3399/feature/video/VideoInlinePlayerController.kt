@@ -507,6 +507,9 @@ internal class VideoInlinePlayerController(
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     updateProgress()
+                    // 开始播放时补一次重绘，驱动弹幕引擎启动（否则 setDanmakus 之后的首次 invalidate
+                    // 发生在未播放状态，引擎不会被 startIfNeeded 拉起）。
+                    if (isPlaying) attachedViews?.danmakuView?.requestRender()
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -834,6 +837,7 @@ internal class VideoInlinePlayerController(
                 }
                 withContext(Dispatchers.Main) {
                     val current = headerAdapter.inlinePlayerViews() ?: return@withContext
+                    AppLog.d("InlineDanmaku", "set cid=$cid loaded=${all.size}")
                     current.danmakuView.setDanmakus(all.sortedBy { it.timeMs })
                     current.danmakuView.notifySeek(engine?.currentPosition ?: 0L)
                 }

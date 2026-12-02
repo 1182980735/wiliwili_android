@@ -165,6 +165,17 @@ class DanmakuView @JvmOverloads constructor(
     }
 
     /**
+     * 请求一次重绘，用于驱动渲染循环启动。
+     *
+     * 引擎的 `startIfNeeded` 只在 onDraw 里被调用，而 onDraw 只由 invalidate 触发。
+     * 如果 setDanmakus 发生在开始播放之前，那一次 invalidate 会因为 isPlaying=false 而不启动引擎，
+     * 之后若没有新的 invalidate，弹幕就永远不会出现。播放状态变化时需要调用这里补一次。
+     */
+    fun requestRender() {
+        postInvalidateOnAnimation()
+    }
+
+    /**
      * 命中测试：返回屏幕坐标下方的弹幕 dmid。
      *
      * 用当前渲染快照里的 x / yTop / textWidth 做矩形命中，
@@ -178,7 +189,8 @@ class DanmakuView @JvmOverloads constructor(
         if (snap.count <= 0) return null
         val textSizeSp = configProvider?.invoke()?.textSizeSp ?: 18f
         val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSizeSp, resources.displayMetrics)
-        val lineHeight = (textPx * 1.25f).coerceAtLeast(dp(14f).toFloat())
+        // 容差放大到 1.6 倍行高：快照里的 yTop 是布局顶部，实际字形有基线偏移，取 1.25 容易差半行。
+        val lineHeight = (textPx * 1.6f).coerceAtLeast(dp(16f).toFloat())
         for (i in 0 until snap.count) {
             val item = snap.items[i] ?: continue
             val dmid = item.data.dmid ?: continue
