@@ -45,6 +45,24 @@ def git_head() -> str:
     return run(["git", "rev-parse", "HEAD"], capture=True).stdout.strip()
 
 
+RELEASE_APK = ROOT / "app/build/outputs/apk/release/app-release.apk"
+DEBUG_APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+
+
+def resolve_apk() -> Path:
+    """优先上传 release 签名包。
+
+    release 包体积更小（约 22.9MB vs debug 34MB）且经过正式签名，
+    仅在缺失时才回退到 debug 包，并在终端明确提示，避免误发未签名包。
+    """
+    if RELEASE_APK.exists():
+        return RELEASE_APK
+    if DEBUG_APK.exists():
+        print("warning: 未找到 release 包，回退使用 debug 包（请先执行 assembleRelease）")
+        return DEBUG_APK
+    raise SystemExit("未找到 APK，请先执行 ./gradlew assembleRelease")
+
+
 def github_token() -> str:
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if token:
@@ -134,7 +152,7 @@ def ensure_github_release(version: str, commit: str, notes: str, token: str) -> 
             request_json(f"{GITHUB_API}/releases/assets/{asset['id']}", method="DELETE", headers=h)
             print("GitHub old APK removed:", asset.get("name"))
 
-    apk = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+    apk = resolve_apk()
     upload_url = f"{GITHUB_UPLOAD}/releases/{rel['id']}/assets?name=wiliwili-android-{version}.apk"
     uploaded = upload_with_curl(
         [
@@ -173,7 +191,7 @@ def ensure_gitee_release(version: str, commit: str, notes: str, token: str) -> d
             request_json(gitee_url(f"/releases/{rel['id']}/attach_files/{asset['id']}", token), method="DELETE")
             print("Gitee old APK removed:", asset.get("name"))
 
-    apk = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+    apk = resolve_apk()
     with tempfile.TemporaryDirectory(prefix="wiliwili-release-") as td:
         upload_file = Path(td) / f"wiliwili-android-{version}.apk"
         shutil.copy2(apk, upload_file)
@@ -214,7 +232,7 @@ def main() -> int:
     version = args.version.strip().removeprefix("v")
     tag = f"v{version}"
     commit = git_head()
-    apk = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+    apk = resolve_apk()
     notes_path = ROOT / "docs/android-port" / f"RELEASE-{version}.md"
     if not apk.exists():
         raise SystemExit(f"APK 不存在：{apk}，请先执行 assembleDebug")
