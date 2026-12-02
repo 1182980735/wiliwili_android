@@ -38,8 +38,9 @@ class PgcFilterActivity : BaseActivity() {
     private lateinit var adapter: IndexAdapter
     private var seasonType: Int = 1
     private var order: Int = 0
-    private var year: Int = -1
-    private var isFinish: Int = -1
+    private var area: Int = -1
+    private var seasonVersion: Int = -1
+    private var seasonStatus: Int = -1
     private var page: Int = 1
     private var loading: Boolean = false
     private var hasNext: Boolean = true
@@ -56,8 +57,8 @@ class PgcFilterActivity : BaseActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnOrder.setOnClickListener { pickOrder() }
-        binding.btnYear.setOnClickListener { pickYear() }
-        binding.btnFinish.setOnClickListener { pickFinish() }
+        binding.btnYear.setOnClickListener { pickVersion() }
+        binding.btnFinish.setOnClickListener { pickStatus() }
 
         adapter = IndexAdapter { season -> openSeason(season) }
         val layoutManager = GridLayoutManager(this, spanCount())
@@ -118,8 +119,9 @@ class PgcFilterActivity : BaseActivity() {
                         BiliApi.pgcSeasonIndex(
                             seasonType = seasonType,
                             order = order,
-                            year = year,
-                            isFinish = isFinish,
+                            area = area,
+                            seasonVersion = seasonVersion,
+                            seasonStatus = seasonStatus,
                             page = page,
                         )
                     if (page == 1) adapter.submit(result.items) else adapter.append(result.items)
@@ -128,7 +130,11 @@ class PgcFilterActivity : BaseActivity() {
                     updateHint(if (result.items.isEmpty() && page == 1) "没有符合条件的结果" else null)
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
-                    AppLog.w("PgcFilter", "load failed type=$seasonType order=$order year=$year page=$page", t)
+                    AppLog.w(
+                        "PgcFilter",
+                        "load failed type=$seasonType order=$order area=$area version=$seasonVersion status=$seasonStatus page=$page",
+                        t,
+                    )
                     updateHint("加载失败：${t.message ?: "未知错误"}")
                 } finally {
                     loading = false
@@ -159,29 +165,29 @@ class PgcFilterActivity : BaseActivity() {
         }
     }
 
-    private fun pickYear() {
-        val options = YEAR_OPTIONS
+    private fun pickVersion() {
+        val options = VERSION_OPTIONS
         AppPopup.singleChoice(
             context = this,
-            title = "年份",
+            title = "版本类型",
             items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == year },
+            checkedIndex = options.indexOfFirst { it.first == seasonVersion },
         ) { index, _ ->
-            year = options.getOrNull(index)?.first ?: return@singleChoice
-            binding.btnYear.text = "年份：${options[index].second}"
+            seasonVersion = options.getOrNull(index)?.first ?: return@singleChoice
+            binding.btnYear.text = "版本：${options[index].second}"
             reload()
         }
     }
 
-    private fun pickFinish() {
-        val options = FINISH_OPTIONS
+    private fun pickStatus() {
+        val options = STATUS_OPTIONS
         AppPopup.singleChoice(
             context = this,
-            title = "完结状态",
+            title = "状态",
             items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == isFinish },
+            checkedIndex = options.indexOfFirst { it.first == seasonStatus },
         ) { index, _ ->
-            isFinish = options.getOrNull(index)?.first ?: return@singleChoice
+            seasonStatus = options.getOrNull(index)?.first ?: return@singleChoice
             binding.btnFinish.text = "状态：${options[index].second}"
             reload()
         }
@@ -250,13 +256,10 @@ class PgcFilterActivity : BaseActivity() {
         private val ORDER_OPTIONS: List<Pair<Int, String>> =
             listOf(0 to "默认", 2 to "最近更新", 3 to "评分最高", 4 to "开播时间")
 
-        private val YEAR_OPTIONS: List<Pair<Int, String>> =
-            buildList {
-                add(-1 to "不限")
-                for (y in 2026 downTo 2015) add(y to "${y}年")
-            }
+        private val VERSION_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "正片", 2 to "剧场版", 3 to "OVA/其他")
 
-        private val FINISH_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "不限", 1 to "完结", 0 to "连载中")
+        private val STATUS_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "完结")
     }
 }

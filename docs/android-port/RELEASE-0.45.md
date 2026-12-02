@@ -38,20 +38,39 @@
 | 子页 | 实现 | 接口 |
 |---|---|---|
 | 热门 | `BangumiRankFragment`，网格展示名次 / 集数 / 播放量 | `/pgc/season/rank/list` |
-| 找番 | `BangumiIndexFragment`，排序 / 地区 / 年份 三档筛选 + 分页 | `/pgc/season/index/result` |
+| 找番 | `BangumiIndexFragment`，七档筛选 + 分页 + 下拉/X 键刷新 | `/pgc/season/index/result` |
 | 追番 | 复用 `MyBangumiFollowFragment`（我的收藏 → 追番 → 在看） | `/x/space/bangumi/follow/list` |
 | 时间表 | `BangumiTimelineFragment`，按天分组 | `/pgc/web/timeline` |
 
 **顺带修复一个既有 bug**：`/pgc/season/index/result` 缺少 `type=1` 与 `st=1` 两个必需参数时服务端一律返回
 `code=-400`，意味着 0.44 交付的「番剧索引」页实际上打不开数据。已补上并在模拟器实测通过。
 
-筛选维度的实测结论（写进代码注释，避免再踩）：
+### 找番页筛选项（均逐个实测确认生效）
 
-- `order` 生效（综合 / 最多播放 / 最近更新 / 最高评分）
-- `area` 仅 `2`=日本、`3`=美国 生效，其余取值服务端忽略并返回全量
-- `style_id` / `copyright` / `season_version` 传任意值都返回全量，因此找番页不提供这三类筛选，
-  避免出现"点了没反应"的无效控件
-- 榜单的 `st`（分类榜）参数实测无效，始终返回综合榜
+| 维度 | 参数 | 生效取值 |
+|---|---|---|
+| 排序 | `order` | 0 综合、1 最多追番、3 最多播放、4 最近更新、5 最高评分 |
+| 地区 | `area` | -1 全部、2 日本、3 美国 |
+| 版本类型 | `season_version` | -1 全部、1 正片、2 剧场版、3 OVA/其他 |
+| 完结状态 | `season_status` | -1 全部、1 完结 |
+| 配音类型 | `spoken_language_type` | -1 全部、1 原声、2 中文配音 |
+| 版权类型 | `copyright` | -1 全部、3 独家 |
+| 季度 | `season_month` | -1 全部、1/4/7/10 月 |
+
+刷新：支持下拉刷新与手柄 X 键刷新（`RefreshKeyHandler`）。
+
+### 两个维度在该端点无法实现
+
+对照官方客户端索引页，还差「风格」（原创/漫画改/小说改/游戏改/特摄）与「年份」两组。逐个探测结论：
+
+- `style_id` 传 1~8、10078~10083 等取值，总数恒为 4280（无效）
+- `year` 传具体年份、`start_date/end_date`、`season_month=YYYY-MM` 均无效
+- `is_finish`、`st`（分类榜）同样无效
+
+推测官方 App 走的是另一套索引接口（非 web 的 `pgc/season/index/result`）。这两组暂不提供，
+避免出现"点了没反应"的无效控件；如后续定位到正确端点可再补。
+
+榜单的 `st`（分类榜）参数同样无效，始终返回综合榜，因此热门页只有单榜。
 
 ## 三、番剧时间表
 

@@ -2114,10 +2114,18 @@ object BiliApi {
     suspend fun pgcSeasonIndex(
         seasonType: Int,
         order: Int = 0,
-        year: Int = -1,
-        isFinish: Int = -1,
         /** 地区：-1 全部、2 日本、3 美国（其余取值服务端忽略）。 */
         area: Int = -1,
+        /** 版本类型：-1 全部、1 正片、2 剧场版、3 OVA/其他。 */
+        seasonVersion: Int = -1,
+        /** 状态：-1 全部、1 完结（实测仅 1 生效）。 */
+        seasonStatus: Int = -1,
+        /** 配音：-1 全部、1 原声、2 中文配音。 */
+        spokenLanguageType: Int = -1,
+        /** 版权：-1 全部、3 独家（1/2 实测无效）。 */
+        copyright: Int = -1,
+        /** 季度：-1 全部、1/4/7/10。 */
+        seasonMonth: Int = -1,
         page: Int = 1,
         pageSize: Int = 20,
     ): PgcIndexPage {
@@ -2130,15 +2138,16 @@ object BiliApi {
                 "st" to "1",
                 "sort" to "0",
                 "page" to safePage.toString(),
-                "season_version" to "-1",
-                "spoken_language_type" to "-1",
+                "season_version" to seasonVersion.toString(),
+                "spoken_language_type" to spokenLanguageType.toString(),
                 // area 实测仅 2=日本、3=美国 生效，其余取值服务端会忽略并返回全量。
                 "area" to area.toString(),
-                "is_finish" to isFinish.toString(),
-                "copyright" to "-1",
-                "season_status" to "-1",
-                "season_month" to "-1",
-                "year" to year.toString(),
+                "is_finish" to "-1",
+                "copyright" to copyright.toString(),
+                "season_status" to seasonStatus.toString(),
+                "season_month" to seasonMonth.toString(),
+                // year / season_month / start_date 等时间参数实测均无效（总数不变），故不再暴露。
+                "year" to "-1",
                 "style_id" to "-1",
                 "order" to order.toString(),
                 "pagesize" to pageSize.toString(),

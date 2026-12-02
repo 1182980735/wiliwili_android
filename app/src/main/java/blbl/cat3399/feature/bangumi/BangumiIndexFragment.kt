@@ -19,25 +19,34 @@ import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.databinding.FragmentBangumiIndexBinding
 import blbl.cat3399.databinding.ItemPgcFilterCardBinding
 import blbl.cat3399.feature.my.BangumiDetailActivity
+import blbl.cat3399.ui.RefreshKeyHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * 找番：按排序 / 地区 / 年份筛选番剧
+ * 找番：按 排序 / 地区 / 版本 / 状态 筛选番剧
  *
- * 服务端实测：`order` 与 `area`（仅 2=日本、3=美国）生效；
- * `style_id` / `copyright` / `season_version` 传任意值都返回全量，因此暂不提供对应筛选项，
- * 避免出现"点了没反应"的无效控件。
+ * 维度均经服务端实测确认生效：
+ * - order：0 综合、3 最多播放、4 最近更新、5 最高评分
+ * - area：-1 全部、2 日本、3 美国（其余取值服务端忽略）
+ * - season_version：-1 全部、1 正片、2 剧场版、3 OVA/其他
+ * - season_status：-1 全部、1 完结（2 及以后无效）
+ *
+ * 时间维度（year / season_month / start_date）实测完全无效，因此不提供年份筛选。
  */
-class BangumiIndexFragment : Fragment() {
+class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
     private var _binding: FragmentBangumiIndexBinding? = null
     private val binding get() = _binding!!
 
     private lateinit var adapter: IndexAdapter
     private var order: Int = 0
     private var area: Int = -1
-    private var year: Int = -1
+    private var seasonVersion: Int = -1
+    private var seasonStatus: Int = -1
+    private var spokenLanguageType: Int = -1
+    private var copyright: Int = -1
+    private var seasonMonth: Int = -1
     private var page: Int = 1
     private var hasNext: Boolean = true
     private var loading: Boolean = false
@@ -65,10 +74,24 @@ class BangumiIndexFragment : Fragment() {
                 }
             },
         )
+        binding.swipeRefresh.setOnRefreshListener { reload() }
         binding.btnOrder.setOnClickListener { pickOrder() }
         binding.btnArea.setOnClickListener { pickArea() }
-        binding.btnYear.setOnClickListener { pickYear() }
+        binding.btnVersion.setOnClickListener { pickVersion() }
+        binding.btnStatus.setOnClickListener { pickStatus() }
+        binding.btnSpoken.setOnClickListener { pickSpoken() }
+        binding.btnCopyright.setOnClickListener { pickCopyright() }
+        binding.btnMonth.setOnClickListener { pickMonth() }
         reload()
+    }
+
+    override fun handleRefreshKey(): Boolean {
+        val b = _binding ?: return false
+        if (!isResumed) return false
+        if (b.swipeRefresh.isRefreshing) return true
+        b.swipeRefresh.isRefreshing = true
+        reload()
+        return true
     }
 
     override fun onDestroyView() {
@@ -100,9 +123,12 @@ class BangumiIndexFragment : Fragment() {
                         BiliApi.pgcSeasonIndex(
                             seasonType = 1,
                             order = order,
-                            year = year,
-                            isFinish = -1,
                             area = area,
+                            seasonVersion = seasonVersion,
+                            seasonStatus = seasonStatus,
+                            spokenLanguageType = spokenLanguageType,
+                            copyright = copyright,
+                            seasonMonth = seasonMonth,
                             page = page,
                         )
                     if (page == 1) adapter.submit(result.items) else adapter.append(result.items)
@@ -111,61 +137,85 @@ class BangumiIndexFragment : Fragment() {
                     showHint(if (result.items.isEmpty() && page == 2) "没有符合条件的结果" else null)
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
-                    AppLog.w("BangumiIndex", "load failed order=$order area=$area year=$year page=$page", t)
+                    AppLog.w(
+                        "BangumiIndex",
+                        "load failed order=$order area=$area version=$seasonVersion status=$seasonStatus page=$page",
+                        t,
+                    )
                     showHint("加载失败：${t.message ?: "未知错误"}")
                 } finally {
                     loading = false
+                    _binding?.swipeRefresh?.isRefreshing = false
                 }
             }
     }
 
     private fun showHint(text: String?) {
+        val b = _binding ?: return
         if (text.isNullOrBlank()) {
-            binding.tvHint.visibility = View.GONE
+            b.tvHint.visibility = View.GONE
         } else {
-            binding.tvHint.text = text
-            binding.tvHint.visibility = View.VISIBLE
+            b.tvHint.text = text
+            b.tvHint.visibility = View.VISIBLE
         }
     }
 
-    private fun pickOrder() {
-        val options = ORDER_OPTIONS
-        AppPopup.singleChoice(
-            context = requireContext(),
-            title = "排序",
-            items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == order },
-        ) { index, _ ->
-            order = options.getOrNull(index)?.first ?: return@singleChoice
-            binding.btnOrder.text = "排序：${options[index].second}"
-            reload()
+    private fun pickOrder() =
+        pickOption("排序", ORDER_OPTIONS, order) { value, label ->
+            order = value
+            binding.btnOrder.text = "排序：$label"
         }
-    }
 
-    private fun pickArea() {
-        val options = AREA_OPTIONS
-        AppPopup.singleChoice(
-            context = requireContext(),
-            title = "地区",
-            items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == area },
-        ) { index, _ ->
-            area = options.getOrNull(index)?.first ?: return@singleChoice
-            binding.btnArea.text = "地区：${options[index].second}"
-            reload()
+    private fun pickArea() =
+        pickOption("地区", AREA_OPTIONS, area) { value, label ->
+            area = value
+            binding.btnArea.text = "地区：$label"
         }
-    }
 
-    private fun pickYear() {
-        val options = YEAR_OPTIONS
+    private fun pickVersion() =
+        pickOption("版本类型", VERSION_OPTIONS, seasonVersion) { value, label ->
+            seasonVersion = value
+            binding.btnVersion.text = "版本：$label"
+        }
+
+    private fun pickStatus() =
+        pickOption("状态", STATUS_OPTIONS, seasonStatus) { value, label ->
+            seasonStatus = value
+            binding.btnStatus.text = "状态：$label"
+        }
+
+    private fun pickSpoken() =
+        pickOption("配音类型", SPOKEN_OPTIONS, spokenLanguageType) { value, label ->
+            spokenLanguageType = value
+            binding.btnSpoken.text = "配音：$label"
+        }
+
+    private fun pickCopyright() =
+        pickOption("版权类型", COPYRIGHT_OPTIONS, copyright) { value, label ->
+            copyright = value
+            binding.btnCopyright.text = "版权：$label"
+        }
+
+    private fun pickMonth() =
+        pickOption("季度", MONTH_OPTIONS, seasonMonth) { value, label ->
+            seasonMonth = value
+            binding.btnMonth.text = "季度：$label"
+        }
+
+    private fun pickOption(
+        title: String,
+        options: List<Pair<Int, String>>,
+        current: Int,
+        onPicked: (Int, String) -> Unit,
+    ) {
         AppPopup.singleChoice(
             context = requireContext(),
-            title = "年份",
+            title = title,
             items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == year },
+            checkedIndex = options.indexOfFirst { it.first == current },
         ) { index, _ ->
-            year = options.getOrNull(index)?.first ?: return@singleChoice
-            binding.btnYear.text = "年份：${options[index].second}"
+            val option = options.getOrNull(index) ?: return@singleChoice
+            onPicked(option.first, option.second)
             reload()
         }
     }
@@ -225,10 +275,19 @@ class BangumiIndexFragment : Fragment() {
         val AREA_OPTIONS: List<Pair<Int, String>> =
             listOf(-1 to "全部", 2 to "日本", 3 to "美国")
 
-        val YEAR_OPTIONS: List<Pair<Int, String>> =
-            buildList {
-                add(-1 to "不限")
-                for (y in 2026 downTo 2015) add(y to "${y}年")
-            }
+        val VERSION_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "正片", 2 to "剧场版", 3 to "OVA/其他")
+
+        val STATUS_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "完结")
+
+        val SPOKEN_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "原声", 2 to "中文配音")
+
+        val COPYRIGHT_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 3 to "独家")
+
+        val MONTH_OPTIONS: List<Pair<Int, String>> =
+            listOf(-1 to "全部", 1 to "1月", 4 to "4月", 7 to "7月", 10 to "10月")
     }
 }
