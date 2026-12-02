@@ -27,6 +27,9 @@ import blbl.cat3399.core.ui.smoothScrollToPositionStart
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.core.util.pgcAccessBadgeTextOf
 import blbl.cat3399.databinding.ActivityVideoDetailBinding
+import blbl.cat3399.databinding.IncludeVideoCommentsPanelContentBinding
+import blbl.cat3399.feature.video.comment.VideoCommentsPanelController
+import blbl.cat3399.feature.video.comment.VideoCommentsPanelViews
 import blbl.cat3399.feature.player.PlayerActivity
 import blbl.cat3399.feature.player.PlayerPlaylistItem
 import blbl.cat3399.feature.player.PlayerPlaylistStore
@@ -63,6 +66,8 @@ class BangumiDetailActivity : BaseActivity() {
     private var desc: String? = null
     private var coverUrl: String? = null
     private var accessBadgeText: String? = null
+    private var ratingScore: Double? = null
+    private var commentsController: VideoCommentsPanelController? = null
 
     private var isFollowed: Boolean? = null
     private var followActionJob: Job? = null
@@ -108,6 +113,12 @@ class BangumiDetailActivity : BaseActivity() {
 
         initUi()
         load(showRefreshing = true)
+    }
+
+    override fun onDestroy() {
+        commentsController?.release()
+        commentsController = null
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -199,8 +210,54 @@ class BangumiDetailActivity : BaseActivity() {
 
         binding.swipeRefresh.setOnRefreshListener { load(showRefreshing = true) }
 
+        setupCommentsPanel()
+
         applyHeader()
         binding.recycler.post { headerAdapter.requestFocusPlay() }
+    }
+
+    /**
+     * 右侧只保留评论。
+     *
+     * 隐藏「分集 / 推荐 / 投稿」标签与写评论按钮，面板只展示评论列表；
+     * 番剧评论用 type=1 + season_id（实测 33378 有 37 条），因此 oid 直接取 season_id。
+     */
+    private fun setupCommentsPanel() {
+        binding.detailRightTabs.visibility = View.GONE
+        binding.commentsPanelContent.visibility = View.VISIBLE
+        binding.recyclerRecommendations.visibility = View.GONE
+        binding.recyclerDetailExtra.visibility = View.GONE
+        binding.tvDetailPlaceholder.visibility = View.GONE
+
+        val commentViews = IncludeVideoCommentsPanelContentBinding.bind(binding.commentsPanelContent)
+        commentViews.btnCommentCompose.visibility = View.GONE
+
+        commentsController =
+            VideoCommentsPanelController(
+                context = this,
+                scope = lifecycleScope,
+                views =
+                    VideoCommentsPanelViews(
+                        sortRow = commentViews.rowCommentSort,
+                        threadBack = commentViews.btnCommentThreadBack,
+                        sortLabel = commentViews.tvCommentSortLabel,
+                        sortHot = commentViews.chipCommentSortHot,
+                        sortNew = commentViews.chipCommentSortNew,
+                        compose = commentViews.btnCommentCompose,
+                        comments = commentViews.recyclerComments,
+                        thread = commentViews.recyclerCommentThread,
+                        hint = commentViews.tvCommentsHint,
+                    ),
+                oidProvider = { resolvedSeasonId?.takeIf { it > 0L } ?: seasonIdArg?.takeIf { it > 0L } },
+                upMidProvider = { 0L },
+                imageViewer = null,
+                isActive = { !isFinishing() && !isDestroyed() },
+                onTotalCountChanged = { },
+                // 传 null：控制器据此隐藏「写评论」按钮（番剧评分走头部入口）。
+                onComposeComment = null,
+                onDanmakuUserBlocked = { },
+            )
+        commentsController?.refresh()
     }
 
     /** 点击头部信息行给本番剧打分（1..10）。 */
@@ -288,6 +345,7 @@ class BangumiDetailActivity : BaseActivity() {
         title = detail.title
         desc = detail.evaluate.orEmpty()
         coverUrl = detail.coverUrl
+        ratingScore = detail.ratingScore
         progressLastEpId = detail.progressLastEpId
         progressLastTimeSec = detail.progressLastTimeSec
         accessBadgeText =
@@ -306,7 +364,7 @@ class BangumiDetailActivity : BaseActivity() {
         metaText =
             buildList {
                 detail.subtitle?.takeIf { it.isNotBlank() }?.let { add(it) }
-                detail.ratingScore?.let { add(String.format("%.1f分", it)) }
+                // 评分改为头部右侧独立展示，这里不再重复。
                 detail.views?.let { add("${Format.count(it)}次观看") }
                 detail.danmaku?.let { add("${Format.count(it)}条弹幕") }
             }.joinToString(" | ")
@@ -401,6 +459,7 @@ class BangumiDetailActivity : BaseActivity() {
             seasonAutoScrollToSelected = !seasonScrollToStart,
             seasonScrollToStart = seasonScrollToStart,
             recommendHeaderText = null,
+            ratingScore = ratingScore,
         )
     }
 

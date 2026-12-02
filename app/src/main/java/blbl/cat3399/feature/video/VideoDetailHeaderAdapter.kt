@@ -127,6 +127,7 @@ class VideoDetailHeaderAdapter(
     private var seasonScrollToStart: Boolean = false
 
     private var recommendHeaderText: String? = null
+    private var ratingScore: Double? = null
 
     init {
         setHasStableIds(true)
@@ -239,6 +240,8 @@ class VideoDetailHeaderAdapter(
         upOfficial: String? = null,
         /** AI 摘要，null 表示无摘要（整块隐藏）。 */
         aiSummary: String? = null,
+            /** 番剧评分（10 分制），null 表示不展示评分块。 */
+        ratingScore: Double? = null,
     ) {
         val nextDescKey = desc?.trim()?.takeIf { it.isNotBlank() }
         if (nextDescKey != descKey) {
@@ -287,6 +290,7 @@ class VideoDetailHeaderAdapter(
         this.seasonScrollToStart = seasonScrollToStart
 
         this.recommendHeaderText = recommendHeaderText
+        this.ratingScore = ratingScore
         notifyItemChanged(0)
     }
 
@@ -343,6 +347,7 @@ class VideoDetailHeaderAdapter(
             }
         }
         holder.bind(
+            ratingScore = ratingScore,
             title = title,
             metaText = metaText,
             desc = desc,
@@ -556,8 +561,34 @@ class VideoDetailHeaderAdapter(
             seasonAutoScrollToSelected: Boolean,
             seasonScrollToStart: Boolean,
             recommendHeaderText: String?,
+            ratingScore: Double? = null,
         ) {
             binding.tvTitle.text = title?.trim().takeIf { !it.isNullOrBlank() } ?: "-"
+
+            // 番剧评分：分数在上、五星在下，靠右显示
+            val safeRating = ratingScore?.takeIf { it.isFinite() && it > 0.0 }
+            binding.llRating.isVisible = safeRating != null
+            if (safeRating != null) {
+                binding.tvRatingScore.text = String.format(java.util.Locale.US, "%.1f", safeRating)
+                val filled = kotlin.math.round(safeRating / 2.0).toInt().coerceIn(0, 5)
+                val stars =
+                    listOf(
+                        binding.ivStar1,
+                        binding.ivStar2,
+                        binding.ivStar3,
+                        binding.ivStar4,
+                        binding.ivStar5,
+                    )
+                stars.forEachIndexed { index, star ->
+                    star.setImageResource(
+                        if (index < filled) {
+                            blbl.cat3399.R.drawable.ic_star_filled
+                        } else {
+                            blbl.cat3399.R.drawable.ic_star_empty
+                        },
+                    )
+                }
+            }
 
             val safeMeta = metaText?.trim().takeIf { !it.isNullOrBlank() }
             binding.tvMeta.isVisible = safeMeta != null
