@@ -73,6 +73,15 @@ internal interface PlayerTouchGestureHost {
     fun noteUserInteractionFromTouch()
     fun showTouchHint(text: String, hold: Boolean)
     fun scheduleHideTouchHint()
+
+    /** 命中测试：返回该坐标下的弹幕 dmid，未命中返回 null。 */
+    fun hitTestDanmaku(
+        x: Float,
+        y: Float,
+    ): Long? = null
+
+    /** 长按弹幕点赞。 */
+    fun likeDanmaku(dmid: Long) = Unit
 }
 
 internal interface PlayerTouchSeekDelegate {
@@ -203,6 +212,15 @@ private class VodPlayerTouchHost(
         playerActivity.scheduleHideSeekHint()
     }
 
+    override fun hitTestDanmaku(
+        x: Float,
+        y: Float,
+    ): Long? = playerActivity.binding.danmakuView.hitTestDmid(x, y)
+
+    override fun likeDanmaku(dmid: Long) {
+        playerActivity.likeDanmakuFromLongPress(dmid)
+    }
+
     override fun touchBoostSpeed(): Float = playerActivity.holdSeekSpeed()
 
     override fun touchBoostSpeedText(speed: Float): String = playerActivity.holdSeekSpeedText(speed)
@@ -329,6 +347,7 @@ internal class PlayerTouchController(
     private var lastX = 0f
     private var lastY = 0f
     private var pendingRightEdgeBoostJob: Job? = null
+    private var pendingDanmakuLikeJob: Job? = null
     private var boostActive = false
     private var boostPrevSpeed = 1.0f
     private var boostPrevPlayWhenReady = false
@@ -402,12 +421,16 @@ internal class PlayerTouchController(
         val detectorHandled = tapDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (!host.isSidePanelVisible) scheduleRightEdgeBoostIfNeeded()
+                if (!host.isSidePanelVisible) {
+                    scheduleRightEdgeBoostIfNeeded()
+                    scheduleCenterDanmakuLikeIfNeeded()
+                }
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 tapSuppressed = true
                 pendingRightEdgeBoostJob?.cancel()
+                pendingDanmakuLikeJob?.cancel()
                 finishActiveGesture(commitSeek = false)
                 stopBoostPlayback()
                 gestureMode = TouchGestureMode.Blocked
@@ -546,6 +569,8 @@ internal class PlayerTouchController(
         pointerDown = false
         pendingRightEdgeBoostJob?.cancel()
         pendingRightEdgeBoostJob = null
+        pendingDanmakuLikeJob?.cancel()
+        pendingDanmakuLikeJob = null
 
         if (boostActive) {
             stopBoostPlayback()
@@ -667,6 +692,30 @@ internal class PlayerTouchController(
                 if (!pointerDown || tapSuppressed || gestureMode != TouchGestureMode.None || boostActive) return@launch
                 if (hasExceededTouchSlop(lastX, lastY)) return@launch
                 startBoostPlayback()
+            }
+    }
+
+    /**
+     * 中间区域长按：命中弹幕就点赞。
+     *
+     * 左右两侧边缘分别承担亮度与长按加速手势，这里只处理中间 18%~82% 的区域，
+     * 避免与既有手势冲突。
+     */
+    private fun scheduleCenterDanmakuLikeIfNeeded() {
+        val width = gestureLayerWidth()
+        if (width <= 0f) return
+        val threshold = PlayerActivity.TOUCH_GESTURE_EDGE_LONG_PRESS_THRESHOLD
+        if (downX <= width * threshold || downX >= width * (1f - threshold)) return
+        pendingDanmakuLikeJob?.cancel()
+        pendingDanmakuLikeJob =
+            host.lifecycleScope.launch {
+                delay(longPressTimeoutMs)
+                if (!pointerDown || tapSuppressed || gestureMode != TouchGestureMode.None) return@launch
+                if (hasExceededTouchSlop(lastX, lastY)) return@launch
+                val dmid = host.hitTestDanmaku(downX, downY) ?: return@launch
+                tapSuppressed = true
+                overlayBinding.touchGestureLayer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                host.likeDanmaku(dmid)
             }
     }
 

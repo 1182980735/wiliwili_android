@@ -7,6 +7,8 @@ import blbl.cat3399.core.model.BangumiSeason
 import blbl.cat3399.core.model.BangumiSeasonDetail
 import blbl.cat3399.core.model.Danmaku
 import blbl.cat3399.core.model.DanmakuUserFilter
+import blbl.cat3399.core.model.TimelineDay
+import blbl.cat3399.core.model.TimelineEpisode
 import blbl.cat3399.core.model.FavFolder
 import blbl.cat3399.core.model.Following
 import blbl.cat3399.core.model.HistoryEntry
@@ -1503,6 +1505,145 @@ object BiliApi {
      * @return 关注操作结果
      */
     /**
+     * 把本地弹幕偏好同步到 B 站账号（web 端个人弹幕配置）
+     *
+     * 对应 POST /x/v2/dm/web/config。只同步语义明确的字段：
+     * 开关、各类型屏蔽、智能云屏蔽、透明度、显示区域；
+     * 速度与字号在客户端使用自定义档位，与 web 的 0.4~1.6 倍率不同，故不参与同步。
+     *
+     * @return 服务端提示（可能为空）
+     */
+    suspend fun danmakuWebConfigSync(
+        enabled: Boolean,
+        allowScroll: Boolean,
+        allowTop: Boolean,
+        allowBottom: Boolean,
+        allowColor: Boolean,
+        allowSpecial: Boolean,
+        aiEnabled: Boolean,
+        aiLevel: Int,
+        opacity: Float,
+        area: Float,
+    ): String? {
+        WebCookieMaintainer.ensureWebFingerprintCookies()
+        WebCookieMaintainer.ensureBuvidActiveOncePerDay()
+        val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty().trim()
+        if (csrf.isBlank()) throw BiliApiException(apiCode = -111, apiMessage = "missing_csrf")
+
+        val dmArea =
+            when {
+                area >= 1f -> "100"
+                area >= 0.75f -> "75"
+                area >= 0.5f -> "50"
+                area >= 0.25f -> "25"
+                else -> "0"
+            }
+        val url = "https://api.bilibili.com/x/v2/dm/web/config"
+        val form =
+            linkedMapOf(
+                "dm_switch" to enabled.toString(),
+                "blockscroll" to allowScroll.toString(),
+                "blocktop" to allowTop.toString(),
+                "blockbottom" to allowBottom.toString(),
+                "blockcolor" to allowColor.toString(),
+                "blockspecial" to allowSpecial.toString(),
+                "ai_switch" to aiEnabled.toString(),
+                "ai_level" to aiLevel.coerceIn(0, 10).toString(),
+                "opacity" to opacity.coerceIn(0.05f, 1f).toString(),
+                "dmarea" to dmArea,
+                "csrf" to csrf,
+            )
+        val json =
+            BiliClient.postFormJson(
+                url,
+                form = form,
+                headers = piliWebHeaders(targetUrl = url, includeCookie = true),
+                noCookies = true,
+            )
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        return json.optString("message", "").trim().takeIf { it.isNotBlank() && it != "0" }
+    }
+
+    /**
+     * 查询某月存在历史弹幕的日期
+     *
+     * @param month YYYY-MM
+     * @return 形如 2020-01-21 的日期列表，无弹幕时为空
+     */
+    suspend fun danmakuHistoryDates(
+        cid: Long,
+        month: String,
+    ): List<String> {
+        val safeCid = cid.takeIf { it > 0L } ?: error("cid required")
+        val safeMonth = month.trim().takeIf { Regex("\\d{4}-\\d{2}").matches(it) } ?: error("month required YYYY-MM")
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/x/v2/dm/history/index",
+                mapOf(
+                    "type" to "1",
+                    "oid" to safeCid.toString(),
+                    "month" to safeMonth,
+                ),
+            )
+        val json = BiliClient.getJson(url, headers = piliWebHeaders(targetUrl = url, includeCookie = true))
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        val arr = json.optJSONArray("data") ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            (0 until arr.length()).mapNotNull { index ->
+                arr.optString(index, "").trim().takeIf { it.isNotBlank() }
+            }
+        }
+    }
+
+    /**
+     * 弹幕点赞 / 取消点赞
+     *
+     * 对应 /x/v2/dm/thumbup/add：op=1 点赞、op=2 取消点赞，需要 csrf（bili_jct）。
+     * 服务端常见业务码：36106 弹幕已删除、36805 该视频禁止点赞、65004 未点赞过、65006 已赞过。
+     */
+    suspend fun danmakuThumbup(
+        cid: Long,
+        dmid: Long,
+        like: Boolean,
+    ) {
+        val safeCid = cid.takeIf { it > 0L } ?: error("cid required")
+        val safeDmid = dmid.takeIf { it > 0L } ?: error("dmid required")
+
+        WebCookieMaintainer.ensureWebFingerprintCookies()
+        WebCookieMaintainer.ensureBuvidActiveOncePerDay()
+        val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty().trim()
+        if (csrf.isBlank()) throw BiliApiException(apiCode = -111, apiMessage = "missing_csrf")
+
+        val url = "https://api.bilibili.com/x/v2/dm/thumbup/add"
+        val form =
+            mapOf(
+                "dmid" to safeDmid.toString(),
+                "oid" to safeCid.toString(),
+                "op" to if (like) "1" else "2",
+                "platform" to "android",
+                "csrf" to csrf,
+            )
+        val json =
+            BiliClient.postFormJson(
+                url,
+                form = form,
+                headers = piliWebHeaders(targetUrl = url, includeCookie = true),
+                noCookies = true,
+            )
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            val msg = json.optString("message", json.optString("msg", ""))
+            throw BiliApiException(apiCode = code, apiMessage = msg)
+        }
+    }
+
+    /**
      * 提交番剧/影视评分（1..10）
      *
      * 走 web 端同一套写接口约定：POST 表单 season_id + score + csrf（bili_jct）。
@@ -2039,6 +2180,135 @@ object BiliApi {
             }
         val hasNext = items.isNotEmpty() && (total <= 0 || safePage * pageSize < total)
         return PgcIndexPage(items = items, page = safePage, hasNext = hasNext, total = total)
+    }
+
+    data class AiSummary(
+        /** 0=有摘要 1=无摘要 -1=不支持（敏感内容等） */
+        val statusCode: Int,
+        val summary: String?,
+        val outline: List<Pair<String, String>>,
+    )
+
+    /**
+     * 视频 AI 摘要（B 站"AI 小助手"总结）
+     *
+     * 对老视频、无字幕视频、敏感内容会返回无摘要或不支持，调用方必须允许整块隐藏。
+     */
+    suspend fun videoAiSummary(
+        bvid: String? = null,
+        aid: Long? = null,
+        cid: Long,
+        upMid: Long,
+    ): AiSummary? {
+        val safeCid = cid.takeIf { it > 0L } ?: return null
+        val params = linkedMapOf("cid" to safeCid.toString())
+        bvid?.trim()?.takeIf { it.isNotBlank() }?.let { params["bvid"] = it }
+        aid?.takeIf { it > 0L }?.let { params["aid"] = it.toString() }
+        upMid.takeIf { it > 0L }?.let { params["up_mid"] = it.toString() }
+        if (!params.containsKey("bvid") && !params.containsKey("aid")) return null
+
+        val url = BiliClient.withQuery("https://api.bilibili.com/x/web-interface/view/conclusion/get", params)
+        return try {
+            val json = BiliClient.getJson(url, headers = piliWebHeaders(targetUrl = url, includeCookie = true))
+            if (json.optInt("code", 0) != 0) return null
+            val data = json.optJSONObject("data") ?: return null
+            val model = data.optJSONObject("model")
+            val statusCode = model?.optInt("result_type", data.optInt("code", -1)) ?: data.optInt("code", -1)
+            val summary = model?.optString("summary", "")?.trim()?.takeIf { it.isNotBlank() }
+            val outlineRaw = model?.optJSONArray("outline") ?: data.optJSONArray("outline")
+            val outline = ArrayList<Pair<String, String>>()
+            if (outlineRaw != null) {
+                for (i in 0 until outlineRaw.length()) {
+                    val o = outlineRaw.optJSONObject(i) ?: continue
+                    val title = o.optString("title", "").trim()
+                    if (title.isBlank()) continue
+                    val points =
+                        o.optJSONArray("part_outline")?.let { arr ->
+                            (0 until arr.length()).mapNotNull { idx ->
+                                arr.optJSONObject(idx)?.optString("content", "")?.trim()?.takeIf { it.isNotBlank() }
+                            }
+                        }.orEmpty()
+                    outline.add(title to points.joinToString("；"))
+                }
+            }
+            if (summary == null && outline.isEmpty()) null else AiSummary(statusCode, summary, outline)
+        } catch (t: Throwable) {
+            AppLog.w(TAG, "ai summary failed cid=$safeCid", t)
+            null
+        }
+    }
+
+    /**
+     * 番剧/影视时间表
+     *
+     * @param types 1=番剧 3=电影 4=国创
+     * @param before 向前天数 [0,7]
+     * @param after 向后天数 [0,7]
+     */
+    suspend fun bangumiTimeline(
+        types: Int = 1,
+        before: Int = 0,
+        after: Int = 6,
+    ): List<TimelineDay> {
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/pgc/web/timeline",
+                mapOf(
+                    "types" to types.toString(),
+                    "before" to before.coerceIn(0, 7).toString(),
+                    "after" to after.coerceIn(0, 7).toString(),
+                ),
+            )
+        val json = BiliClient.getJson(url, headers = piliWebHeaders(targetUrl = url, includeCookie = true))
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        val arr = json.optJSONArray("result") ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            val out = ArrayList<TimelineDay>(arr.length())
+            for (i in 0 until arr.length()) {
+                val day = arr.optJSONObject(i) ?: continue
+                val episodesRaw = day.optJSONArray("episodes")
+                val episodes = ArrayList<TimelineEpisode>(episodesRaw?.length() ?: 0)
+                if (episodesRaw != null) {
+                    for (j in 0 until episodesRaw.length()) {
+                        val e = episodesRaw.optJSONObject(j) ?: continue
+                        val seasonId = e.optLong("season_id", 0L).takeIf { it > 0L } ?: continue
+                        val title = e.optString("title", "").trim()
+                        if (title.isBlank()) continue
+                        episodes.add(
+                            TimelineEpisode(
+                                seasonId = seasonId,
+                                title = title,
+                                pubIndex = e.optString("pub_index", "").trim().takeIf { it.isNotBlank() },
+                                coverUrl =
+                                    e.optString("cover", "").trim().takeIf { it.isNotBlank() }
+                                        ?: e.optString("square_cover", "").trim().takeIf { it.isNotBlank() },
+                                pubTime = e.optString("pub_time", "").trim().takeIf { it.isNotBlank() },
+                                pubTs = e.optLong("pub_ts", 0L).takeIf { it > 0L },
+                                published = e.optInt("published", 0) != 0,
+                                delay = e.optInt("delay", 0) != 0,
+                                delayIndex = e.optString("delay_index", "").trim().takeIf { it.isNotBlank() },
+                                delayReason = e.optString("delay_reason", "").trim().takeIf { it.isNotBlank() },
+                                plays = e.optString("plays", "").trim().takeIf { it.isNotBlank() },
+                                follows = e.optString("follows", "").trim().takeIf { it.isNotBlank() },
+                            ),
+                        )
+                    }
+                }
+                out.add(
+                    TimelineDay(
+                        date = day.optString("date", "").trim(),
+                        dateTs = day.optLong("date_ts", 0L).takeIf { it > 0L },
+                        dayOfWeek = day.optInt("day_of_week", 0),
+                        isToday = day.optInt("is_today", 0) != 0,
+                        episodes = episodes,
+                    ),
+                )
+            }
+            out
+        }
     }
 
     suspend fun pgcBangumiPage(cursor: String? = null, build: Int = PGC_PAGE_BUILD_DEFAULT): CursorPage<BangumiSeason> {

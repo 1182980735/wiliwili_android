@@ -165,6 +165,35 @@ class DanmakuView @JvmOverloads constructor(
     }
 
     /**
+     * 命中测试：返回屏幕坐标下方的弹幕 dmid。
+     *
+     * 用当前渲染快照里的 x / yTop / textWidth 做矩形命中，
+     * 高度按当前字号估算（引擎不单独保存行高）。
+     */
+    fun hitTestDmid(
+        x0: Float,
+        y0: Float,
+    ): Long? {
+        val snap = player.debugSnapshot()
+        if (snap.count <= 0) return null
+        val textSizeSp = configProvider?.invoke()?.textSizeSp ?: 18f
+        val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSizeSp, resources.displayMetrics)
+        val lineHeight = (textPx * 1.25f).coerceAtLeast(dp(14f).toFloat())
+        for (i in 0 until snap.count) {
+            val item = snap.items[i] ?: continue
+            val dmid = item.data.dmid ?: continue
+            val width = snap.textWidth[i]
+            if (width <= 0f) continue
+            val left = snap.x[i]
+            val top = snap.yTop[i]
+            if (x0 >= left && x0 <= left + width && y0 >= top && y0 <= top + lineHeight) {
+                return dmid
+            }
+        }
+        return null
+    }
+
+    /**
      * 立即把配置下发到渲染引擎，并强制一次重绘。
      *
      * onDraw 里的 `cfg != lastConfig` 比对是"被动生效"路径：配置被异步投递到 action 线程后，

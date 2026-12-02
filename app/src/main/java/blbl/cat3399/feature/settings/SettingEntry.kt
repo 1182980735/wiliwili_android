@@ -101,6 +101,7 @@ enum class SettingId(
     DanmakuAiShieldLevel("danmaku_ai_shield_level"),
     DanmakuMinLevel("danmaku_min_level"),
     DanmakuLocalShieldRules("danmaku_local_shield_rules"),
+    DanmakuSyncToAccount("danmaku_sync_to_account"),
     DanmakuAllowScroll("danmaku_allow_scroll"),
     DanmakuAllowTop("danmaku_allow_top"),
     DanmakuAllowBottom("danmaku_allow_bottom"),

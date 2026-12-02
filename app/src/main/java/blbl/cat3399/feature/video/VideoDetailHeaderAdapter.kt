@@ -78,6 +78,8 @@ class VideoDetailHeaderAdapter(
     private val onSeasonCardClick: (card: VideoCard, index: Int) -> Unit,
     /** 非空时 meta 行可点击，用于番剧详情的评分入口。 */
     private val onMetaClick: (() -> Unit)? = null,
+    /** 非空时封面支持长按查看大图。 */
+    private val onCoverLongClick: (() -> Unit)? = null,
 ) : RecyclerView.Adapter<VideoDetailHeaderAdapter.Vh>() {
     private var holderRef: WeakReference<Vh>? = null
     private var forcedCoverHeightPx: Int = 0
@@ -92,6 +94,8 @@ class VideoDetailHeaderAdapter(
     private var usePosterCover: Boolean = false
     private var upName: String? = null
     private var upAvatar: String? = null
+    private var upOfficial: String? = null
+    private var aiSummary: String? = null
     private var tabName: String? = null
     private var tags: List<VideoTag> = emptyList()
 
@@ -231,6 +235,10 @@ class VideoDetailHeaderAdapter(
         seasonAutoScrollToSelected: Boolean = true,
         seasonScrollToStart: Boolean = false,
         recommendHeaderText: String?,
+        /** UP 主认证说明，非空时替换角色行文案。 */
+        upOfficial: String? = null,
+        /** AI 摘要，null 表示无摘要（整块隐藏）。 */
+        aiSummary: String? = null,
     ) {
         val nextDescKey = desc?.trim()?.takeIf { it.isNotBlank() }
         if (nextDescKey != descKey) {
@@ -238,6 +246,8 @@ class VideoDetailHeaderAdapter(
             descExpanded = false
         }
 
+        this.upOfficial = upOfficial
+        this.aiSummary = aiSummary
         this.title = title
         this.metaText = metaText
         this.desc = desc
@@ -323,6 +333,15 @@ class VideoDetailHeaderAdapter(
 
     override fun onBindViewHolder(holder: Vh, position: Int) {
         holder.applyCoverHeight(forcedCoverHeightPx)
+        val coverHandler = onCoverLongClick
+        holder.binding.ivCover.setOnLongClickListener {
+            if (coverHandler == null) {
+                false
+            } else {
+                coverHandler()
+                true
+            }
+        }
         holder.bind(
             title = title,
             metaText = metaText,
@@ -333,6 +352,8 @@ class VideoDetailHeaderAdapter(
             usePosterCover = usePosterCover,
             upName = upName,
             upAvatar = upAvatar,
+            upOfficial = upOfficial,
+            aiSummary = aiSummary,
             tabName = tabName,
             tags = tags,
             primaryButtonText = primaryButtonText,
@@ -506,6 +527,8 @@ class VideoDetailHeaderAdapter(
             usePosterCover: Boolean,
             upName: String?,
             upAvatar: String?,
+            upOfficial: String? = null,
+            aiSummary: String? = null,
             tabName: String?,
             tags: List<VideoTag>,
             primaryButtonText: String?,
@@ -570,8 +593,15 @@ class VideoDetailHeaderAdapter(
             binding.cardUp.isVisible = safeUpName != null
             if (safeUpName != null) {
                 binding.tvUpName.text = safeUpName
+                val official = upOfficial?.trim()?.takeIf { it.isNotBlank() }
+                binding.tvUpRole.text =
+                    if (official != null) "$official · UP 主" else "UP 主 · 点击查看主页"
                 ImageLoader.loadInto(binding.ivUpAvatar, ImageUrl.avatar(upAvatar))
             }
+
+            val safeSummary = aiSummary?.trim()?.takeIf { it.isNotBlank() }
+            binding.tvAiSummary.isVisible = safeSummary != null
+            binding.tvAiSummary.text = safeSummary?.let { "AI 摘要：$it" }.orEmpty()
 
             bindDesc(desc = desc, expanded = descExpanded)
 

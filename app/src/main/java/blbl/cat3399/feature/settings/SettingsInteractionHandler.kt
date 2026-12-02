@@ -24,6 +24,7 @@ import blbl.cat3399.R
 import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.io.CreateDocumentRequest
 import blbl.cat3399.core.io.DocumentExporter
+import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.log.LogExporter
 import blbl.cat3399.core.log.LogUploadClient
@@ -1190,6 +1191,34 @@ class SettingsInteractionHandler(
                     val idx = options.indexOfFirst { SettingsText.danmakuMinLevelText(it) == selected }
                     if (idx >= 0) prefs.danmakuMinLevel = options[idx]
                     renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.DanmakuSyncToAccount -> {
+                if (!BiliClient.cookies.hasSessData()) {
+                    AppToast.show(activity, "请先登录后再同步")
+                    return
+                }
+                activity.lifecycleScope.launch {
+                    try {
+                        BiliApi.danmakuWebConfigSync(
+                            enabled = prefs.danmakuEnabled,
+                            allowScroll = prefs.danmakuAllowScroll,
+                            allowTop = prefs.danmakuAllowTop,
+                            allowBottom = prefs.danmakuAllowBottom,
+                            allowColor = prefs.danmakuAllowColor,
+                            allowSpecial = prefs.danmakuAllowSpecial,
+                            aiEnabled = prefs.danmakuAiShieldEnabled,
+                            aiLevel = prefs.danmakuAiShieldLevel,
+                            opacity = prefs.danmakuOpacity,
+                            area = prefs.danmakuArea,
+                        )
+                        AppToast.show(activity, "已同步弹幕设置到 B 站账号")
+                    } catch (t: Throwable) {
+                        if (t is CancellationException) throw t
+                        AppLog.w("Settings", "danmaku config sync failed", t)
+                        AppToast.showLong(activity, "同步失败：${t.message ?: "未知错误"}")
+                    }
                 }
             }
 

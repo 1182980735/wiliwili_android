@@ -424,6 +424,24 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- AI 摘要：无摘要时整块隐藏，不占位。 -->
+    <TextView
+        android:id="@+id/tv_ai_summary"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wiliwili_detail_section_gap"
+        android:background="?attr/blblFocusBgRound"
+        android:ellipsize="end"
+        android:maxLines="6"
+        android:paddingHorizontal="@dimen/wiliwili_detail_desc_padding_h"
+        android:paddingVertical="@dimen/wiliwili_detail_desc_padding_v"
+        android:textColor="?attr/blblOnPageBackdropSecondary"
+        android:textSize="@dimen/wiliwili_detail_desc_text_size"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@id/tv_title"
+        app:layout_constraintTop_toBottomOf="@id/card_up" />
+
     <LinearLayout
         android:id="@+id/layout_desc"
         android:layout_width="0dp"
@@ -438,7 +456,7 @@
         android:stateListAnimator="@animator/blbl_focus_scale"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="@id/tv_title"
-        app:layout_constraintTop_toBottomOf="@id/card_up">
+        app:layout_constraintTop_toBottomOf="@id/tv_ai_summary">
 
         <TextView
             android:id="@+id/tv_desc"

@@ -132,6 +132,8 @@ class VideoDetailActivity : BaseActivity() {
     private var ownerMid: Long? = null
     private var ownerName: String? = null
     private var ownerAvatar: String? = null
+    private var ownerOfficial: String? = null
+    private var aiSummary: String? = null
     private var coverUrl: String? = null
     private var title: String? = null
     private var desc: String? = null
@@ -196,6 +198,7 @@ class VideoDetailActivity : BaseActivity() {
         coverUrl = intent.getStringExtra(EXTRA_COVER_URL)?.trim()?.takeIf { it.isNotBlank() }
         ownerName = intent.getStringExtra(EXTRA_OWNER_NAME)?.trim()?.takeIf { it.isNotBlank() }
         ownerAvatar = intent.getStringExtra(EXTRA_OWNER_AVATAR)?.trim()?.takeIf { it.isNotBlank() }
+        ownerOfficial = null
         ownerMid = intent.getLongExtra(EXTRA_OWNER_MID, -1L).takeIf { it > 0L }
 
         if (bvid.isBlank() && aid == null) {
@@ -323,6 +326,18 @@ class VideoDetailActivity : BaseActivity() {
         headerAdapter =
             VideoDetailHeaderAdapter(
                 onPlayClick = { toggleInlinePlayback() },
+                onCoverLongClick = {
+                    val url = coverUrl?.trim().takeIf { !it.isNullOrBlank() }
+                    if (url != null) {
+                        startActivity(
+                            blbl.cat3399.feature.gallery.ImageGalleryActivity.intent(
+                                this,
+                                listOf(url),
+                                0,
+                            ),
+                        )
+                    }
+                },
                 onUpClick = { openUpDetail() },
                 onTabClick = { tab -> openRegionTab(tab) },
                 onTagClick = { tag -> onVideoTagClick(tag) },
@@ -460,6 +475,8 @@ class VideoDetailActivity : BaseActivity() {
             seasonSelectedKey = resolveSeasonSelectedKey(),
             seasonOrderReversed = seasonOrderReversed,
             recommendHeaderText = null,
+            upOfficial = ownerOfficial,
+            aiSummary = aiSummary,
         )
 
         focusPlayButtonWhenReady()
@@ -930,6 +947,43 @@ class VideoDetailActivity : BaseActivity() {
                     ownerMid = owner?.mid?.takeIf { it > 0L } ?: ownerMid
                     ownerName = owner?.name?.trim()?.takeIf { it.isNotBlank() } ?: ownerName
                     ownerAvatar = owner?.avatarUrl?.trim()?.takeIf { it.isNotBlank() } ?: ownerAvatar
+                    ownerOfficial = owner?.officialBadgeText
+
+                    // AI 摘要：接口对老视频/无字幕视频会返回空，失败时保持隐藏，不阻塞详情渲染。
+                    aiSummary = null
+                    val summaryCid = detail.cid ?: 0L
+                    if (summaryCid > 0L) {
+                        val summaryBvid = resolvedBvid
+                        val summaryAid = resolvedAid
+                        val summaryUpMid = owner?.mid ?: 0L
+                        lifecycleScope.launch {
+                            val result =
+                                BiliApi.videoAiSummary(
+                                    bvid = summaryBvid,
+                                    aid = summaryAid,
+                                    cid = summaryCid,
+                                    upMid = summaryUpMid,
+                                )
+                            val text =
+                                result?.let { s ->
+                                    buildString {
+                                        s.summary?.takeIf { it.isNotBlank() }?.let { append(it) }
+                                        if (s.outline.isNotEmpty()) {
+                                            if (isNotEmpty()) append("\n")
+                                            s.outline.forEach { (title, points) ->
+                                                append("· ").append(title)
+                                                if (points.isNotBlank()) append("：").append(points)
+                                                append("\n")
+                                            }
+                                        }
+                                    }.trim().takeIf { it.isNotBlank() }
+                                }
+                            if (!isFinishing && !isDestroyed) {
+                                aiSummary = text
+                                applyHeader()
+                            }
+                        }
+                    }
 
                     run {
                         val parsed = parseMultiPagePlaylistFromDetailWithUiCards(detail, bvid = resolvedBvid, aid = resolvedAid)
@@ -1461,6 +1515,8 @@ class VideoDetailActivity : BaseActivity() {
             seasonSelectedKey = resolveSeasonSelectedKey(),
             seasonOrderReversed = seasonOrderReversed,
             recommendHeaderText = null,
+            upOfficial = ownerOfficial,
+            aiSummary = aiSummary,
         )
     }
 

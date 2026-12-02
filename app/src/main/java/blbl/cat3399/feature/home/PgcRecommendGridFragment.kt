@@ -142,6 +142,15 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
             }
         if (filterSeasonType != null) {
             binding.btnFilter.visibility = View.VISIBLE
+            binding.btnTimeline.visibility = View.VISIBLE
+            binding.btnTimeline.setOnClickListener {
+                startActivity(
+                    blbl.cat3399.feature.bangumi.BangumiTimelineActivity.intent(
+                        requireContext(),
+                        if (filterSeasonType == 1) 1 else 3,
+                    ),
+                )
+            }
             binding.btnFilter.setOnClickListener {
                 startActivity(
                     PgcFilterActivity.intent(
@@ -153,6 +162,7 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
             }
         } else {
             binding.btnFilter.visibility = View.GONE
+            binding.btnTimeline.visibility = View.GONE
         }
 
         binding.recycler.adapter = adapter

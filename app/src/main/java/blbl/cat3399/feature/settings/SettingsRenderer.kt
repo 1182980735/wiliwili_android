@@ -509,6 +509,12 @@ class SettingsRenderer(
                         "只显示发送者等级不低于该值的弹幕",
                     ),
                     SettingEntry(
+                        SettingId.DanmakuSyncToAccount,
+                        "同步弹幕设置到账号",
+                        "点按立即同步",
+                        "把开关、屏蔽类型、智能云屏蔽、透明度、显示区域写入 B 站账号，网页端与其它客户端保持一致",
+                    ),
+                    SettingEntry(
                         SettingId.DanmakuLocalShieldRules,
                         "弹幕屏蔽词管理",
                         SettingsText.localShieldSummary(

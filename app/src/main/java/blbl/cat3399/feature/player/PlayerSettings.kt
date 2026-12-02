@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
@@ -32,6 +33,7 @@ import blbl.cat3399.feature.player.engine.IjkPlayerPluginUi
 import blbl.cat3399.feature.player.engine.PlayerEngineKind
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -65,6 +67,7 @@ internal object PlayerSettingKeys {
     const val DANMAKU_AI_SHIELD_ENABLED = "danmaku_ai_shield_enabled"
     const val DANMAKU_AI_SHIELD_LEVEL = "danmaku_ai_shield_level"
     const val DANMAKU_MIN_LEVEL = "danmaku_min_level"
+    const val DANMAKU_HISTORY = "danmaku_history"
     const val DANMAKU_ALLOW_SCROLL = "danmaku_allow_scroll"
     const val DANMAKU_ALLOW_TOP = "danmaku_allow_top"
     const val DANMAKU_ALLOW_BOTTOM = "danmaku_allow_bottom"
@@ -400,6 +403,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
             )
         PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL -> showDanmakuAiShieldLevelDialog()
         PlayerSettingKeys.DANMAKU_MIN_LEVEL -> showDanmakuMinLevelDialog()
+        PlayerSettingKeys.DANMAKU_HISTORY -> showDanmakuHistoryDialog()
         PlayerSettingKeys.DANMAKU_ALLOW_SCROLL ->
             toggleDanmakuReloadSettingFlag(
                 current = session.danmaku.allowScroll,
@@ -604,6 +608,11 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", session.danmaku.aiShieldEnabled.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL, "智能云屏蔽等级", aiLevelText(session.danmaku.aiShieldLevel)),
         settingItem(PlayerSettingKeys.DANMAKU_MIN_LEVEL, "弹幕等级过滤", danmakuMinLevelText(session.danmaku.minLevel)),
+        settingItem(
+            PlayerSettingKeys.DANMAKU_HISTORY,
+            "历史弹幕",
+            if (danmakuHistoryMode) "已切换为历史" else "实时",
+        ),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SCROLL, "允许滚动弹幕", session.danmaku.allowScroll.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_TOP, "允许顶部悬停弹幕", session.danmaku.allowTop.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, "允许底部悬停弹幕", session.danmaku.allowBottom.switchText()),
@@ -787,6 +796,85 @@ private inline fun <T> PlayerActivity.showSettingsChoiceDialog(
         checkedIndex = checkedIndex,
     ) { which, _ ->
         options.getOrNull(which)?.let(onPicked)
+    }
+}
+
+/**
+ * 历史弹幕选择：列出近 3 个月存在弹幕的日期，选中后替换当前弹幕数据。
+ *
+ * 历史弹幕接口需要登录；切换后由 danmakuHistoryMode 阻断实时分段预取。
+ */
+internal fun PlayerActivity.showDanmakuHistoryDialog() {
+    val host = this
+    val cid = currentCid.takeIf { it > 0L }
+    if (cid == null) {
+        AppToast.show(this, "当前视频缺少 cid")
+        return
+    }
+    if (!BiliClient.cookies.hasSessData()) {
+        AppToast.show(this, "请先登录后再查看历史弹幕")
+        return
+    }
+    lifecycleScope.launch {
+        val months =
+            buildList {
+                val fmt = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US)
+                val cal = java.util.Calendar.getInstance()
+                repeat(3) {
+                    add(fmt.format(cal.time))
+                    cal.add(java.util.Calendar.MONTH, -1)
+                }
+            }
+        val dates =
+            months
+                .flatMap { month ->
+                    runCatching { BiliApi.danmakuHistoryDates(cid = cid, month = month) }
+                        .onFailure { AppLog.w("Player", "history dates failed month=$month", it) }
+                        .getOrDefault(emptyList())
+                }.distinct()
+                .sortedDescending()
+        if (dates.isEmpty()) {
+            AppToast.show(host, "近 3 个月没有历史弹幕")
+            return@launch
+        }
+        val options = listOf("实时弹幕（默认）") + dates
+        AppPopup.singleChoice(
+            context = host,
+            title = "历史弹幕",
+            items = options,
+            checkedIndex = if (danmakuHistoryMode) 1 else 0,
+        ) { index, _ ->
+            if (index == 0) {
+                reloadDanmakuForCurrentSession()
+                AppToast.show(host, "已恢复实时弹幕")
+            } else {
+                val date = dates.getOrNull(index - 1) ?: return@singleChoice
+                loadHistoryDanmaku(cid = cid, date = date)
+            }
+        }
+    }
+}
+
+internal fun PlayerActivity.loadHistoryDanmaku(
+    cid: Long,
+    date: String,
+) {
+    val host = this
+    lifecycleScope.launch {
+        try {
+            val list = blbl.cat3399.core.api.VideoApi.danmakuHistorySeg(cid = cid, date = date)
+            val shield = danmakuShield
+            val filtered = if (shield != null) list.filter(shield::allow) else list
+            danmakuHistoryMode = true
+            binding.danmakuView.setDanmakus(filtered.sortedBy { it.timeMs })
+            binding.danmakuView.notifySeek(player?.currentPosition ?: 0L)
+            AppToast.show(host, "已切换到 $date 的历史弹幕（${filtered.size} 条）")
+            refreshSettingsPanel()
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            AppLog.w("Player", "history danmaku load failed cid=$cid date=$date", t)
+            AppToast.showLong(host, "历史弹幕加载失败：${t.message ?: "未知错误"}")
+        }
     }
 }
 

@@ -341,6 +341,9 @@ class PlayerActivity : BaseActivity() {
     private val danmakuLoadingSegments = HashSet<Int>()
     internal val danmakuSegmentItems = LinkedHashMap<Int, List<blbl.cat3399.core.model.Danmaku>>()
     private var danmakuLoadJob: kotlinx.coroutines.Job? = null
+
+    /** 是否处于历史弹幕模式：开启后停止实时分段预取，避免覆盖历史数据。 */
+    internal var danmakuHistoryMode: Boolean = false
     private var danmakuLoadGeneration: Int = 0
     private var lastDanmakuPrefetchAtMs: Long = 0L
     internal var playbackConstraints: PlaybackConstraints = PlaybackConstraints()
@@ -3779,6 +3782,43 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
+    /**
+     * 长按弹幕点赞。
+     *
+     * 服务端不返回更新后的点赞数，这里只做轻量反馈；高赞图标由下次拉取弹幕时的 attr 决定。
+     */
+    internal fun likeDanmakuFromLongPress(dmid: Long) {
+        if (dmid <= 0L) return
+        val cid = currentCid.takeIf { it > 0L }
+        if (cid == null) {
+            AppToast.show(this, "当前视频缺少 cid")
+            return
+        }
+        if (!BiliClient.cookies.hasSessData()) {
+            AppToast.show(this, "请先登录后再点赞弹幕")
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                BiliApi.danmakuThumbup(cid = cid, dmid = dmid, like = true)
+                AppToast.show(this@PlayerActivity, "已点赞该弹幕")
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLog.w("Player", "danmaku thumbup failed cid=$cid dmid=$dmid", t)
+                val msg =
+                    when ((t as? BiliApiException)?.apiCode) {
+                        -101 -> "请先登录后再点赞弹幕"
+                        -111 -> "登录状态异常，请重新登录"
+                        36106 -> "该弹幕已被删除"
+                        36805 -> "该视频禁止点赞弹幕"
+                        65006 -> "已经赞过这条弹幕"
+                        else -> "点赞失败：${t.message ?: "未知错误"}"
+                    }
+                AppToast.showLong(this@PlayerActivity, msg)
+            }
+        }
+    }
+
     internal fun applyDanmakuMeta(meta: DanmakuMeta) {
         cancelDanmakuLoading(reason = "meta_update")
         danmakuShield = meta.shield
@@ -3803,6 +3843,7 @@ class PlayerActivity : BaseActivity() {
 
         lifecycleScope.launch {
             runCatching {
+                danmakuHistoryMode = false
                 val meta = prepareDanmakuMeta(cid = cid, aid = currentAid)
                 applyDanmakuMeta(meta)
                 binding.danmakuView.setDanmakus(emptyList())
@@ -3823,6 +3864,10 @@ class PlayerActivity : BaseActivity() {
         }
         if (!session.danmaku.enabled) {
             if (debug) AppLog.d("Player", "danmaku prefetch skipped: disabled")
+            return
+        }
+        if (danmakuHistoryMode) {
+            if (debug) AppLog.d("Player", "danmaku prefetch skipped: history mode")
             return
         }
         val now = SystemClock.uptimeMillis()

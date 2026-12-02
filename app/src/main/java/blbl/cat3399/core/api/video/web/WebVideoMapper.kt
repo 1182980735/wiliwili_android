@@ -471,10 +471,17 @@ internal class WebVideoMapper(
     private fun parseOwner(obj: JSONObject?): VideoOwner? {
         obj ?: return null
         val mid = obj.optLong("mid").takeIf { it > 0L } ?: return null
+        val official = obj.optJSONObject("official")
+        val officialType = official?.let { it.optInt("type", 0).takeIf { type -> type > 0 } }
+        val officialDesc =
+            official?.optString("title", "").orEmpty().trim().takeIf { it.isNotBlank() }
+                ?: official?.optString("desc", "").orEmpty().trim().takeIf { it.isNotBlank() }
         return VideoOwner(
             mid = mid,
             name = obj.optString("name", "").trim().takeIf { it.isNotBlank() },
             avatarUrl = obj.optString("face", "").trim().takeIf { it.isNotBlank() },
+            officialType = officialType,
+            officialDesc = officialDesc,
         )
     }
 

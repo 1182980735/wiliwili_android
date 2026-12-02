@@ -34,7 +34,28 @@ data class VideoOwner(
     val mid: Long,
     val name: String?,
     val avatarUrl: String?,
-)
+    /** 认证类型，见 user/official_role：1=知名UP主 2=大V达人 3=企业 4=组织 5=媒体 6=政府 7=高能主播 9=社会知名人士 */
+    val officialType: Int? = null,
+    /** 认证说明（接口里的 title，缺省回落到 desc） */
+    val officialDesc: String? = null,
+) {
+    /** 认证标识文本，未认证返回 null。 */
+    val officialBadgeText: String?
+        get() {
+            val type = officialType?.takeIf { it > 0 } ?: return null
+            return officialDesc?.takeIf { it.isNotBlank() } ?: when (type) {
+                1 -> "知名UP主"
+                2 -> "大V达人"
+                3 -> "企业认证"
+                4 -> "组织认证"
+                5 -> "媒体认证"
+                6 -> "政府认证"
+                7 -> "高能主播"
+                9 -> "社会知名人士"
+                else -> "认证"
+            }
+        }
+}
 
 data class VideoDetailStat(
     val view: Long?,

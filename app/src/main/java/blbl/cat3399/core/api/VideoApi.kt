@@ -29,6 +29,9 @@ import java.util.zip.CRC32
 internal object VideoApi {
     private const val TAG = "BiliApi"
 
+    /** 历史弹幕日期格式 YYYY-MM-DD */
+    private const val DATE_REGEX = "\\d{4}-\\d{2}-\\d{2}"
+
     /** 不感兴趣反馈相关常量 */
     private const val FEEDBACK_DISLIKE_URL = "https://api.bilibili.com/x/web-interface/feedback/dislike"
     private const val FEEDBACK_DISLIKE_APP_ID = "100"
@@ -795,6 +798,54 @@ internal object VideoApi {
      * @param includeCookie 是否包含Cookie
      * @return 弹幕列表
      */
+    /**
+     * 拉取指定日期的历史弹幕（protobuf 分段）。
+     *
+     * 与实时分段共用 DmSegMobileReply 结构；历史弹幕接口必须登录（Cookie SESSDATA）。
+     *
+     * @param date YYYY-MM-DD
+     */
+    suspend fun danmakuHistorySeg(
+        cid: Long,
+        date: String,
+    ): List<Danmaku> {
+        val safeCid = cid.takeIf { it > 0L } ?: error("cid required")
+        val safeDate = date.trim().takeIf { Regex(DATE_REGEX).matches(it) } ?: error("date required YYYY-MM-DD")
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/x/v2/dm/web/history/seg.so",
+                mapOf(
+                    "type" to "1",
+                    "oid" to safeCid.toString(),
+                    "date" to safeDate,
+                ),
+            )
+        val bytes =
+            BiliClient.getBytes(
+                url,
+                headers = BiliApi.piliWebHeaders(targetUrl = url, includeCookie = true),
+                noCookies = true,
+            )
+        val reply = DmSegMobileReply.parseFrom(bytes)
+        val list =
+            reply.elemsList.mapNotNull { e ->
+                val text = e.content ?: return@mapNotNull null
+                Danmaku(
+                    timeMs = e.progress,
+                    mode = e.mode,
+                    text = text,
+                    color = e.color.toInt(),
+                    fontSize = e.fontsize,
+                    weight = e.weight,
+                    midHash = e.midHash?.trim()?.takeIf { it.isNotBlank() },
+                    dmid = e.id.takeIf { it > 0L },
+                    attr = e.attr,
+                )
+            }
+        AppLog.d(TAG, "dmHistorySeg cid=$safeCid date=$safeDate bytes=${bytes.size} size=${list.size}")
+        return list
+    }
+
     private suspend fun requestDmSeg(
         cid: Long,
         segmentIndex: Int,

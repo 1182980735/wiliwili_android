@@ -208,6 +208,10 @@
             android:name=".feature.home.PgcFilterActivity"
             android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".feature.bangumi.BangumiTimelineActivity"
+            android:screenOrientation="sensorLandscape" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

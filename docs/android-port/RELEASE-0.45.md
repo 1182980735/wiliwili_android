@@ -1,0 +1,75 @@
+# wiliwili Android 0.45
+
+## 版本
+
+- versionName: `0.45`
+- versionCode: `45`
+- package: `com.anhuihl.wiliwili.android`
+- 上一版：0.44
+
+本轮按「接口能力对照」排期实现四组功能，接口依据
+[1182980735/bilibili-API-collect](https://github.com/1182980735/bilibili-API-collect)。
+
+## 一、弹幕互动
+
+### 弹幕点赞
+
+- 新增 `BiliApi.danmakuThumbup(cid, dmid, like)`，对应 `POST /x/v2/dm/thumbup/add`
+- `DanmakuView.hitTestDmid(x, y)`：用渲染快照的 x / yTop / textWidth 做矩形命中
+- 播放器**中间区域长按**可点赞命中的弹幕（左右 18% 边缘仍是亮度与长按加速手势，互不冲突）
+- 业务错误码做了中文提示：36106 弹幕已删除、36805 禁止点赞、65006 已赞过、-101 未登录、-111 csrf 失效
+
+### 历史弹幕
+
+- 新增 `BiliApi.danmakuHistoryDates(cid, month)` 与 `VideoApi.danmakuHistorySeg(cid, date)`
+- 播放器弹幕设置新增「历史弹幕」：列出近 3 个月有弹幕的日期，选中后替换当前弹幕
+- 新增 `danmakuHistoryMode` 开关，处于历史模式时停止实时分段预取，避免与历史数据混流；选择「实时弹幕」即可恢复
+
+### 弹幕设置同步到账号
+
+- 新增 `BiliApi.danmakuWebConfigSync(...)`，对应 `POST /x/v2/dm/web/config`
+- 设置 → 弹幕设置 → 「同步弹幕设置到账号」：把开关、各类型屏蔽、智能云屏蔽、透明度、显示区域写入 B 站账号
+- 速度与字号不参与同步：客户端是自定义档位，与 web 端 0.4~1.6 倍率语义不同
+
+## 二、番剧时间表
+
+- 新增 `BiliApi.bangumiTimeline(types, before, after)`，对应 `GET /pgc/web/timeline`
+- 新增 `BangumiTimelineActivity`：按天分组、横向卡片，今天会标注「今天」，支持番剧 / 国创 / 电影三种类型
+- 入口：首页番剧、影视推荐页右上角的时间表按钮（与索引按钮并排）
+
+## 三、UP 主认证
+
+- `VideoOwner` 新增 `officialType` / `officialDesc`，由 `WebVideoMapper.parseOwner` 从 `owner.official` 解析
+- 新增 `officialBadgeText`：优先用接口的 title，缺省按类型回落（知名UP主 / 大V达人 / 企业 / 组织 / 媒体 / 政府 / 高能主播 / 社会知名人士）
+- 视频详情头部 UP 卡的角色行改为显示认证说明（如「知名UP主 · UP 主」），未认证保持原文案
+
+## 四、AI 摘要与封面大图
+
+- 新增 `BiliApi.videoAiSummary(bvid/aid, cid, upMid)`，对应 `GET /x/web-interface/view/conclusion/get`
+- 详情页头部新增 AI 摘要块：展示 summary 与分段提纲；接口对老视频、无字幕视频返回空时整块隐藏
+- 详情页封面支持**长按查看大图**，复用 0.44 的 `ImageGalleryActivity`
+
+> 说明：原计划的「相册」改为封面大图。`album/info` 文档未能取到（上游文档仓库已清空该分支内容），
+> 且 UP 相册需要新增独立 Tab，成本远高于收益，因此本轮先交付可复用的图库入口。
+
+## 验证
+
+- `./gradlew :app:testDebugUnitTest`：通过
+- `./gradlew :app:checkThemeTokens`：通过
+- `./gradlew :app:assembleDebug` / `:app:assembleRelease`：通过
+- 新增布局仅使用主题属性（`?attr/blblPageBackdrop` / `?attr/blblFocusBgRound` / `?attr/blblOnPageBackdrop`）
+
+产物：
+
+| 类型 | 路径 | 体积 | SHA-256 |
+|---|---|---|---|
+| debug | `app/build/outputs/apk/debug/app-debug.apk` | 33,982,968 B | `a2ea0251eead33545dc5018b0202d3cc7f75722aa527689c7ae177615efda5a5` |
+| release | `app/build/outputs/apk/release/app-release.apk` | 22,871,593 B | `54527925cc68b1fcde030ba529d470532d2236b250726298601ed6a035f45b14` |
+
+## 遗留与风险
+
+- **新接口均未实机验证**：`dm/thumbup/add`、`dm/history/*`、`dm/web/config`、`pgc/web/timeline`、
+  `view/conclusion/get` 的字段与参数按文档实现并做了宽松解析与错误兜底，若线上结构变化只需改 `BiliApi` 对应方法。
+- 历史弹幕、弹幕点赞、设置同步都需要登录（SESSDATA + bili_jct），未登录时给明确提示。
+- 粉丝勋章（`user/medals`）本轮未接入：需要新增 UP 空间页的勋章墙，改动面大于本轮其他项。
+- AI 摘要只在视频详情加载成功且 cid 有效时请求，失败静默降级，不阻塞页面。
