@@ -59,6 +59,7 @@
             android:textColor="?attr/blblOnPageBackdrop"
             android:textSize="16sp" />
 
+        <!-- btn_year 复用为「版本类型」入口：年份筛选在服务端无效，逻辑已改为 season_version。 -->
         <TextView
             android:id="@+id/btn_year"
             android:layout_width="wrap_content"
@@ -70,7 +71,7 @@
             android:paddingTop="8dp"
             android:paddingEnd="14dp"
             android:paddingBottom="8dp"
-            android:text="年份：不限"
+            android:text="版本：全部"
             android:textColor="?attr/blblOnPageBackdrop"
             android:textSize="16sp" />
 
@@ -85,7 +86,7 @@
             android:paddingTop="8dp"
             android:paddingEnd="14dp"
             android:paddingBottom="8dp"
-            android:text="状态：不限"
+            android:text="状态：全部"
             android:textColor="?attr/blblOnPageBackdrop"
             android:textSize="16sp" />
 
