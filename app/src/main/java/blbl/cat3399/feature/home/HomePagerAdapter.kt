@@ -26,7 +26,9 @@ object HomeTabs {
             HomeTabSpec(KEY_LIVE, R.string.tab_live) { LiveFragment.newInstance() },
             HomeTabSpec(KEY_RECOMMEND, R.string.tab_recommend) { VideoGridFragment.newRecommend() },
             HomeTabSpec(KEY_POPULAR, R.string.tab_popular) { VideoGridFragment.newPopular() },
-            HomeTabSpec(KEY_BANGUMI, R.string.tab_bangumi) { PgcRecommendGridFragment.newBangumi() },
+            HomeTabSpec(KEY_BANGUMI, R.string.tab_bangumi) {
+                blbl.cat3399.feature.bangumi.BangumiTabFragment.newInstance()
+            },
             HomeTabSpec(KEY_CINEMA, R.string.tab_cinema) { PgcRecommendGridFragment.newCinema() },
         )
 

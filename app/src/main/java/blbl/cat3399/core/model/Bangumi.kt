@@ -18,6 +18,10 @@ data class BangumiSeason(
     val lastEpId: Long?,
     val newestEpIndex: Int?,
     val isFinish: Boolean?,
+    /** 榜单名次（仅排行榜数据有值）。 */
+    val rank: Int? = null,
+    /** 榜单附带的播放量/追番数文案。 */
+    val statText: String? = null,
 )
 
 /**

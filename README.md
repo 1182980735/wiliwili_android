@@ -168,6 +168,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - [x] release 签名脚本与 GitHub Actions CI
 - [x] 弹幕点赞（播放器中间区域长按）与历史弹幕
 - [x] 弹幕设置同步到 B 站账号
+- [x] 番剧 Tab 重构：热门榜 / 找番 / 追番 / 时间表 四个子页
 - [x] 番剧时间表（番剧 / 国创 / 电影）
 - [x] UP 主认证标识与视频 AI 摘要
 - [x] 播放器与接口链路实测

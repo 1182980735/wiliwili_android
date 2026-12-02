@@ -31,20 +31,42 @@
 - 设置 → 弹幕设置 → 「同步弹幕设置到账号」：把开关、各类型屏蔽、智能云屏蔽、透明度、显示区域写入 B 站账号
 - 速度与字号不参与同步：客户端是自定义档位，与 web 端 0.4~1.6 倍率语义不同
 
-## 二、番剧时间表
+## 二、番剧 Tab 重构为四个子页
+
+首页「追番」Tab 改为容器 `BangumiTabFragment`，内含四个子标签：
+
+| 子页 | 实现 | 接口 |
+|---|---|---|
+| 热门 | `BangumiRankFragment`，网格展示名次 / 集数 / 播放量 | `/pgc/season/rank/list` |
+| 找番 | `BangumiIndexFragment`，排序 / 地区 / 年份 三档筛选 + 分页 | `/pgc/season/index/result` |
+| 追番 | 复用 `MyBangumiFollowFragment`（我的收藏 → 追番 → 在看） | `/x/space/bangumi/follow/list` |
+| 时间表 | `BangumiTimelineFragment`，按天分组 | `/pgc/web/timeline` |
+
+**顺带修复一个既有 bug**：`/pgc/season/index/result` 缺少 `type=1` 与 `st=1` 两个必需参数时服务端一律返回
+`code=-400`，意味着 0.44 交付的「番剧索引」页实际上打不开数据。已补上并在模拟器实测通过。
+
+筛选维度的实测结论（写进代码注释，避免再踩）：
+
+- `order` 生效（综合 / 最多播放 / 最近更新 / 最高评分）
+- `area` 仅 `2`=日本、`3`=美国 生效，其余取值服务端忽略并返回全量
+- `style_id` / `copyright` / `season_version` 传任意值都返回全量，因此找番页不提供这三类筛选，
+  避免出现"点了没反应"的无效控件
+- 榜单的 `st`（分类榜）参数实测无效，始终返回综合榜
+
+## 三、番剧时间表
 
 - 新增 `BiliApi.bangumiTimeline(types, before, after)`，对应 `GET /pgc/web/timeline`
 - 新增 `BangumiTimelineActivity`：按天分组、横向卡片，今天会标注「今天」，支持番剧 / 国创 / 电影三种类型
 - 入口：**设置 → 其他设置 → 番剧时间表 / 番剧索引**（主入口）
 - 备用入口：番剧、影视推荐页的内容区浮动按钮（见"遗留与风险"中的渲染问题）
 
-## 三、UP 主认证
+## 四、UP 主认证
 
 - `VideoOwner` 新增 `officialType` / `officialDesc`，由 `WebVideoMapper.parseOwner` 从 `owner.official` 解析
 - 新增 `officialBadgeText`：优先用接口的 title，缺省按类型回落（知名UP主 / 大V达人 / 企业 / 组织 / 媒体 / 政府 / 高能主播 / 社会知名人士）
 - 视频详情头部 UP 卡的角色行改为显示认证说明（如「知名UP主 · UP 主」），未认证保持原文案
 
-## 四、AI 摘要与封面大图
+## 五、AI 摘要与封面大图
 
 - 新增 `BiliApi.videoAiSummary(bvid/aid, cid, upMid)`，对应 `GET /x/web-interface/view/conclusion/get`
 - 详情页头部新增 AI 摘要块：展示 summary 与分段提纲；接口对老视频、无字幕视频返回空时整块隐藏

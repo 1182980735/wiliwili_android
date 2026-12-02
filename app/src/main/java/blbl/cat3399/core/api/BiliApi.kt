@@ -2116,6 +2116,8 @@ object BiliApi {
         order: Int = 0,
         year: Int = -1,
         isFinish: Int = -1,
+        /** 地区：-1 全部、2 日本、3 美国（其余取值服务端忽略）。 */
+        area: Int = -1,
         page: Int = 1,
         pageSize: Int = 20,
     ): PgcIndexPage {
@@ -2123,12 +2125,15 @@ object BiliApi {
         val params =
             linkedMapOf(
                 "season_type" to seasonType.toString(),
+                // type=1 与 st=1 是必需的：缺少任一个服务端都会返回 code=-400（实测）。
+                "type" to "1",
                 "st" to "1",
                 "sort" to "0",
                 "page" to safePage.toString(),
                 "season_version" to "-1",
                 "spoken_language_type" to "-1",
-                "area" to "-1",
+                // area 实测仅 2=日本、3=美国 生效，其余取值服务端会忽略并返回全量。
+                "area" to area.toString(),
                 "is_finish" to isFinish.toString(),
                 "copyright" to "-1",
                 "season_status" to "-1",
@@ -2235,6 +2240,70 @@ object BiliApi {
         } catch (t: Throwable) {
             AppLog.w(TAG, "ai summary failed cid=$safeCid", t)
             null
+        }
+    }
+
+    /**
+     * 番剧排行榜
+     *
+     * `GET /pgc/season/rank/list?season_type=1&day_type=3`，返回 100 条带名次的条目。
+     * 注：`st`（分类榜）参数实测无效，始终返回综合榜，因此这里只暴露 day_type。
+     *
+     * @param seasonType 1=番剧 2=电影 4=国创
+     * @param dayType 1=日榜 3=三日榜 7=周榜
+     */
+    suspend fun bangumiRank(
+        seasonType: Int = 1,
+        dayType: Int = 3,
+    ): List<BangumiSeason> {
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/pgc/season/rank/list",
+                mapOf(
+                    "season_type" to seasonType.toString(),
+                    "day_type" to dayType.toString(),
+                ),
+            )
+        val json = BiliClient.getJson(url, headers = piliWebHeaders(targetUrl = url, includeCookie = true))
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        val list = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            val out = ArrayList<BangumiSeason>(list.length())
+            for (i in 0 until list.length()) {
+                val obj = list.optJSONObject(i) ?: continue
+                val seasonId = obj.optLong("season_id", 0L).takeIf { it > 0L } ?: continue
+                val title = obj.optString("title", "").trim()
+                if (title.isBlank()) continue
+                val statText =
+                    obj.optJSONObject("stat")?.let { stat ->
+                        listOfNotNull(
+                            stat.optString("views", "").trim().takeIf { it.isNotBlank() },
+                            stat.optString("follow", "").trim().takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").takeIf { it.isNotBlank() }
+                    } ?: obj.optJSONObject("icon_font")?.optString("text", "")?.trim()?.takeIf { it.isNotBlank() }
+                out.add(
+                    BangumiSeason(
+                        seasonId = seasonId,
+                        seasonTypeName = null,
+                        title = title,
+                        coverUrl = obj.optString("cover", "").trim().takeIf { it.isNotBlank() },
+                        badge = normalizeBadgeText(obj.optString("badge")),
+                        badgeEp = null,
+                        progressText = obj.optString("desc", "").trim().takeIf { it.isNotBlank() },
+                        totalCount = null,
+                        lastEpIndex = null,
+                        lastEpId = null,
+                        newestEpIndex = null,
+                        isFinish = null,
+                        rank = obj.optInt("rank", 0).takeIf { it > 0 },
+                        statText = statText,
+                    ),
+                )
+            }
+            out
         }
     }
 
