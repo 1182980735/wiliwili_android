@@ -112,8 +112,8 @@
 
 | 类型 | 路径 | 体积 | SHA-256 |
 |---|---|---|---|
-| debug | `app/build/outputs/apk/debug/app-debug.apk` | 33,982,968 B | `a2ea0251eead33545dc5018b0202d3cc7f75722aa527689c7ae177615efda5a5` |
-| release | `app/build/outputs/apk/release/app-release.apk` | 22,871,593 B | `54527925cc68b1fcde030ba529d470532d2236b250726298601ed6a035f45b14` |
+| debug | `app/build/outputs/apk/debug/app-debug.apk` | 34,485,984 B | `91283fe65444f7b191fc780348f874306426c9d59844331029a0189e50bbc9c7` |
+| release | `app/build/outputs/apk/release/app-release.apk` | 22,882,429 B | `9b140928dd73fe9fc649f95889b55de6cabd69271d2ff0b78c4ae8d4a36329a3` |
 
 ## 遗留与风险
 
