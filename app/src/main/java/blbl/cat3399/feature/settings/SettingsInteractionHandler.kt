@@ -1230,20 +1230,6 @@ class SettingsInteractionHandler(
                 activity.startActivity(Intent(activity, ShortcutGuideActivity::class.java))
             }
 
-            SettingId.PgcTimelineEntry -> {
-                activity.startActivity(
-                    Intent(activity, blbl.cat3399.feature.bangumi.BangumiTimelineActivity::class.java),
-                )
-            }
-
-            SettingId.PgcFilterEntry -> {
-                activity.startActivity(
-                    Intent(activity, blbl.cat3399.feature.home.PgcFilterActivity::class.java)
-                        .putExtra("season_type", 1)
-                        .putExtra("title", "番剧索引"),
-                )
-            }
-
             SettingId.DanmakuAllowScroll -> {
                 prefs.danmakuAllowScroll = !prefs.danmakuAllowScroll
                 renderer.refreshSection(entry.id)

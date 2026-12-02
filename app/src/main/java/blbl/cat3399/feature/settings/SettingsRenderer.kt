@@ -456,18 +456,6 @@ class SettingsRenderer(
                         "播放时按指定按键执行动作或切换播放设置（再按一次切回上次值）",
                     ),
                     SettingEntry(
-                        SettingId.PgcTimelineEntry,
-                        "番剧时间表",
-                        "查看今日更新",
-                        "按天展示番剧 / 国创 / 电影的更新时间",
-                    ),
-                    SettingEntry(
-                        SettingId.PgcFilterEntry,
-                        "番剧索引",
-                        "按条件筛选",
-                        "按排序、年份、完结状态筛选番剧与影视",
-                    ),
-                    SettingEntry(
                         SettingId.ShortcutGuide,
                         "按键说明",
                         "查看固定按键与当前自定义绑定",
