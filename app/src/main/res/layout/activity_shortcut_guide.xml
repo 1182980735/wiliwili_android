@@ -42,12 +42,70 @@
         android:layout_marginStart="24dp"
         android:layout_marginTop="6dp"
         android:layout_marginEnd="24dp"
-        android:text="上半部分是播放器固定按键，下半部分是你当前生效的自定义快捷键。"
+        android:text="选择你正在使用的设备类型查看对应键位；手柄按 Xbox 布局标注。"
         android:textColor="?android:attr/textColorSecondary"
         android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/btn_back" />
+
+    <LinearLayout
+        android:id="@+id/device_row"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="24dp"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tv_hint">
+
+        <TextView
+            android:id="@+id/btn_device_keyboard"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/blblFocusBgRound"
+            android:focusable="true"
+            android:paddingStart="18dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="8dp"
+            android:text="键盘（模拟器 / PC）"
+            android:textColor="?attr/blblOnPageBackdrop"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/btn_device_remote"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="?attr/blblFocusBgRound"
+            android:focusable="true"
+            android:paddingStart="18dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="8dp"
+            android:text="电视遥控器"
+            android:textColor="?attr/blblOnPageBackdrop"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/btn_device_gamepad"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="?attr/blblFocusBgRound"
+            android:focusable="true"
+            android:paddingStart="18dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="8dp"
+            android:text="安卓掌机手柄"
+            android:textColor="?attr/blblOnPageBackdrop"
+            android:textSize="15sp" />
+
+    </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_keys"
@@ -62,6 +120,6 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tv_hint" />
+        app:layout_constraintTop_toBottomOf="@id/device_row" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -133,3 +133,21 @@
   实测修复后 `act=48~68 / hit=48/48 / fps≈117`，画面正常滚屏。
 - 弹幕长按点赞的命中容差从 1.25 倍行高调整到 1.6 倍（快照 yTop 是布局顶部，存在基线偏移），
   仍建议在实机上用真实长按手势复核命中手感。
+
+### 按键说明页按设备分类
+
+`设置 → 其他设置 → 按键说明` 改为三个设备视图：**键盘（模拟器 / PC）/ 电视遥控器 / 安卓掌机手柄**，
+每个视图分「通用（主界面 / 列表 / 详情页）」与「视频播放器」两段，末尾追加当前生效的自定义快捷键。
+
+键位表与实现一一对应，来源：
+
+| 场景 | 代码位置 |
+|---|---|
+| 主界面 X/Y/A/B、方向键进出侧栏 | `MainActivity.dispatchKeyEvent` |
+| 刷新键归一化（REFRESH / F5 / MENU） | `RemoteKeys.isRefreshKey` |
+| 播放器 L2/R2 音量、MENU 设置面板、INFO 呼出控制条、L1/R1 快进退 | `PlayerActivity.dispatchKeyEvent` |
+| 播放器短按/长按策略 | `PlayerDefaultShortPressRegistry` |
+| 列表焦点移动 | `DpadGridController` |
+
+说明：键盘上的 A/B/X/Y 字母键与手柄的 BUTTON_A/B/X/Y 在代码里是并列绑定的
+（`KEYCODE_A` 与 `KEYCODE_BUTTON_A` 同时匹配），所以模拟器用键盘即可完成全部导航操作。
