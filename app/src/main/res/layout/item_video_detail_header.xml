@@ -18,6 +18,20 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- 番剧竖版海报两侧的铺底：同一张图放大裁剪后压暗，避免大片纯黑留白。 -->
+        <ImageView
+            android:id="@+id/iv_cover_backdrop"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:alpha="0.35"
+            android:contentDescription="@string/app_name"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/iv_cover"
             android:layout_width="0dp"
@@ -36,7 +50,7 @@
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:contentDescription="@string/app_name"
-            android:scaleType="fitCenter"
+            android:scaleType="centerCrop"
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintDimensionRatio="W,9:16"

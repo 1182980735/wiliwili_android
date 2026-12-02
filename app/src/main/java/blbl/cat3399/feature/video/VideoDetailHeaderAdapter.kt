@@ -609,11 +609,26 @@ class VideoDetailHeaderAdapter(
                     } else {
                         ImageUrl.cover(safeCover)
                     }
-                ImageLoader.loadInto(binding.ivCover, loadUrl)
-                binding.ivCoverPoster.setImageDrawable(null)
+                if (usePosterCover) {
+                    // 番剧：容器铺满，海报居中，同图横版变体铺底压暗填掉两侧。
+                    // ivCover 铺满容器且带黑底，必须隐藏，否则会盖住铺底层。
+                    binding.ivCover.isVisible = false
+                    binding.ivCover.setImageDrawable(null)
+                    binding.ivCoverPoster.isVisible = true
+                    binding.ivCoverBackdrop.isVisible = true
+                    ImageLoader.loadInto(binding.ivCoverPoster, loadUrl)
+                    ImageLoader.loadInto(binding.ivCoverBackdrop, ImageUrl.cover(safeCover))
+                } else {
+                    binding.ivCover.isVisible = true
+                    ImageLoader.loadInto(binding.ivCover, loadUrl)
+                    binding.ivCoverPoster.setImageDrawable(null)
+                    binding.ivCoverBackdrop.isVisible = false
+                }
             } else {
                 binding.ivCover.setImageDrawable(null)
                 binding.ivCoverPoster.setImageDrawable(null)
+                binding.ivCoverBackdrop.setImageDrawable(null)
+                binding.ivCoverBackdrop.isVisible = false
             }
 
             val safeAccessBadgeText = accessBadgeText?.trim().takeIf { !it.isNullOrBlank() }
@@ -849,14 +864,10 @@ class VideoDetailHeaderAdapter(
                 binding.clCoverContainer.layoutParams = params
                 return
             }
-            val targetRatio = "9:16"
-            val targetWidthPx =
-                binding.root.resources.getDimensionPixelSize(
-                    blbl.cat3399.R.dimen.video_detail_header_cover_width_poster,
-                )
-            if (params.dimensionRatio == targetRatio && params.width == targetWidthPx) return
-            params.dimensionRatio = targetRatio
-            params.width = targetWidthPx
+            // 竖版海报：容器铺满整行（用于铺底背景），海报本身由 iv_cover_poster 的 9:16 约束居中。
+            if (params.width == ConstraintLayout.LayoutParams.MATCH_PARENT && params.dimensionRatio == null) return
+            params.dimensionRatio = null
+            params.width = ConstraintLayout.LayoutParams.MATCH_PARENT
             binding.clCoverContainer.layoutParams = params
         }
 
