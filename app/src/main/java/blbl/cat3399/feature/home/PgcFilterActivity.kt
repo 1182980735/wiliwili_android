@@ -119,9 +119,9 @@ class PgcFilterActivity : BaseActivity() {
                         BiliApi.pgcSeasonIndex(
                             seasonType = seasonType,
                             order = order,
-                            area = area,
-                            seasonVersion = seasonVersion,
-                            seasonStatus = seasonStatus,
+                            area = area.toString(),
+                            seasonVersion = seasonVersion.toString(),
+                            seasonStatus = seasonStatus.toString(),
                             page = page,
                         )
                     if (page == 1) adapter.submit(result.items) else adapter.append(result.items)

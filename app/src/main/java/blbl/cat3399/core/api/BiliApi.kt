@@ -2114,18 +2114,24 @@ object BiliApi {
     suspend fun pgcSeasonIndex(
         seasonType: Int,
         order: Int = 0,
-        /** 地区：-1 全部、2 日本、3 美国（其余取值服务端忽略）。 */
-        area: Int = -1,
-        /** 版本类型：-1 全部、1 正片、2 剧场版、3 OVA/其他。 */
-        seasonVersion: Int = -1,
-        /** 状态：-1 全部、1 完结（实测仅 1 生效）。 */
-        seasonStatus: Int = -1,
+        /** 地区：-1 全部、2 日本、3 美国、逗号串表示「其他」。 */
+        area: String = "-1",
+        /** 版本类型：-1 全部、1 正片、2 电影、3 其他。 */
+        seasonVersion: String = "-1",
+        /** 完结状态：-1 全部、1 完结、0 连载。 */
+        isFinish: String = "-1",
+        /** 版权：-1 全部、3 独家、逗号串表示「其他」。 */
+        copyright: String = "-1",
+        /** 付费类型：-1 全部、1 免费、逗号串表示付费 / 大会员。 */
+        seasonStatus: String = "-1",
         /** 配音：-1 全部、1 原声、2 中文配音。 */
-        spokenLanguageType: Int = -1,
-        /** 版权：-1 全部、3 独家（1/2 实测无效）。 */
-        copyright: Int = -1,
+        spokenLanguageType: String = "-1",
         /** 季度：-1 全部、1/4/7/10。 */
-        seasonMonth: Int = -1,
+        seasonMonth: String = "-1",
+        /** 风格：-1 全部或 10010/10011/10012/10013/10102 等。 */
+        styleId: String = "-1",
+        /** 年份：-1 全部，或区间格式 `[2024,2025)`。 */
+        year: String = "-1",
         page: Int = 1,
         pageSize: Int = 20,
     ): PgcIndexPage {
@@ -2138,17 +2144,15 @@ object BiliApi {
                 "st" to "1",
                 "sort" to "0",
                 "page" to safePage.toString(),
-                "season_version" to seasonVersion.toString(),
-                "spoken_language_type" to spokenLanguageType.toString(),
-                // area 实测仅 2=日本、3=美国 生效，其余取值服务端会忽略并返回全量。
-                "area" to area.toString(),
-                "is_finish" to "-1",
-                "copyright" to copyright.toString(),
-                "season_status" to seasonStatus.toString(),
-                "season_month" to seasonMonth.toString(),
-                // year / season_month / start_date 等时间参数实测均无效（总数不变），故不再暴露。
-                "year" to "-1",
-                "style_id" to "-1",
+                "season_version" to seasonVersion,
+                "spoken_language_type" to spokenLanguageType,
+                "area" to area,
+                "is_finish" to isFinish,
+                "copyright" to copyright,
+                "season_status" to seasonStatus,
+                "season_month" to seasonMonth,
+                "style_id" to styleId,
+                "year" to year,
                 "order" to order.toString(),
                 "pagesize" to pageSize.toString(),
             )
@@ -2249,6 +2253,58 @@ object BiliApi {
         } catch (t: Throwable) {
             AppLog.w(TAG, "ai summary failed cid=$safeCid", t)
             null
+        }
+    }
+
+    /** 索引页的单个筛选组（field + 可选项）。 */
+    data class PgcIndexFilter(
+        val field: String,
+        val name: String,
+        /** keyword 为服务端要求的值（可能是区间或逗号串），label 为展示文案。 */
+        val values: List<Pair<String, String>>,
+    )
+
+    /**
+     * 获取 PGC 索引页的筛选项定义（官方筛选项的唯一来源）。
+     *
+     * `/pgc/season/index/condition?season_type=1&type=1&st=1` 返回 field/name/values，
+     * 其中 year 是区间格式（如 `[2024,2025)`）、area 的「其他」是逗号串，
+     * 因此筛选值统一按字符串透传，不做数值假设。
+     */
+    suspend fun pgcSeasonIndexCondition(
+        seasonType: Int = 1,
+    ): List<PgcIndexFilter> {
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/pgc/season/index/condition",
+                linkedMapOf(
+                    "season_type" to seasonType.toString(),
+                    "type" to "1",
+                    "st" to "1",
+                ),
+            )
+        val json = BiliClient.getJson(url, headers = piliWebHeaders(targetUrl = url, includeCookie = true))
+        if (json.optInt("code", 0) != 0) return emptyList()
+        val filters = json.optJSONObject("data")?.optJSONArray("filter") ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            val out = ArrayList<PgcIndexFilter>(filters.length())
+            for (i in 0 until filters.length()) {
+                val f = filters.optJSONObject(i) ?: continue
+                val field = f.optString("field", "").trim()
+                if (field.isBlank()) continue
+                val vals = f.optJSONArray("values") ?: continue
+                val values = ArrayList<Pair<String, String>>(vals.length())
+                for (j in 0 until vals.length()) {
+                    val v = vals.optJSONObject(j) ?: continue
+                    val keyword = v.optString("keyword", "").trim()
+                    val label = v.optString("name", "").trim()
+                    if (keyword.isBlank() || label.isBlank()) continue
+                    values.add(keyword to label)
+                }
+                if (values.isEmpty()) continue
+                out.add(PgcIndexFilter(field = field, name = f.optString("name", field).trim(), values = values))
+            }
+            out
         }
     }
 

@@ -2,13 +2,18 @@ package blbl.cat3399.feature.bangumi
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import blbl.cat3399.R
 import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
@@ -20,37 +25,39 @@ import blbl.cat3399.databinding.FragmentBangumiIndexBinding
 import blbl.cat3399.databinding.ItemPgcFilterCardBinding
 import blbl.cat3399.feature.my.BangumiDetailActivity
 import blbl.cat3399.ui.RefreshKeyHandler
+import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * 找番：按 排序 / 地区 / 版本 / 状态 筛选番剧
+ * 找番：筛选项全部来自 /pgc/season/index/condition。
  *
- * 维度均经服务端实测确认生效：
- * - order：0 综合、3 最多播放、4 最近更新、5 最高评分
- * - area：-1 全部、2 日本、3 美国（其余取值服务端忽略）
- * - season_version：-1 全部、1 正片、2 剧场版、3 OVA/其他
- * - season_status：-1 全部、1 完结（2 及以后无效）
- *
- * 时间维度（year / season_month / start_date）实测完全无效，因此不提供年份筛选。
+ * 官方索引页的 9 组筛选（类型 / 配音 / 地区 / 状态 / 版权 / 付费 / 季度 / 年份 / 风格）
+ * 由服务端下发，包含 year 的区间格式（[2024,2025)）与 area/copyright 的逗号串，
+ * 因此这里统一按字符串透传，不做数值假设；排序不在其中，固定 5 档。
  */
 class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
     private var _binding: FragmentBangumiIndexBinding? = null
     private val binding get() = _binding!!
 
     private lateinit var adapter: IndexAdapter
+    private val selections = linkedMapOf<String, String>()
+    private val filterDefs = mutableListOf<FilterEntry>()
     private var order: Int = 0
-    private var area: Int = -1
-    private var seasonVersion: Int = -1
-    private var seasonStatus: Int = -1
-    private var spokenLanguageType: Int = -1
-    private var copyright: Int = -1
-    private var seasonMonth: Int = -1
     private var page: Int = 1
     private var hasNext: Boolean = true
     private var loading: Boolean = false
     private var loadJob: Job? = null
+    private var filtersLoaded: Boolean = false
+
+    private data class FilterEntry(
+        val field: String,
+        val name: String,
+        val values: List<Pair<String, String>>,
+        var selected: String,
+        val isOrder: Boolean = false,
+    )
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -75,14 +82,12 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
             },
         )
         binding.swipeRefresh.setOnRefreshListener { reload() }
-        binding.btnOrder.setOnClickListener { pickOrder() }
-        binding.btnArea.setOnClickListener { pickArea() }
-        binding.btnVersion.setOnClickListener { pickVersion() }
-        binding.btnStatus.setOnClickListener { pickStatus() }
-        binding.btnSpoken.setOnClickListener { pickSpoken() }
-        binding.btnCopyright.setOnClickListener { pickCopyright() }
-        binding.btnMonth.setOnClickListener { pickMonth() }
-        reload()
+        if (filtersLoaded) {
+            renderFilters()
+            reload()
+        } else {
+            loadFilterDefs()
+        }
     }
 
     override fun handleRefreshKey(): Boolean {
@@ -102,6 +107,101 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
     }
 
     private fun spanCount(): Int = runCatching { BiliClient.prefs.pgcGridSpanCount }.getOrDefault(5).coerceIn(2, 6)
+
+    private fun loadFilterDefs() {
+        loadJob?.cancel()
+        showHint("加载筛选项…")
+        loadJob =
+            lifecycleScope.launch {
+                try {
+                    val defs = BiliApi.pgcSeasonIndexCondition(seasonType = 1)
+                    filterDefs.clear()
+                    filterDefs.add(FilterEntry("order", "排序", ORDER_OPTIONS, order.toString(), isOrder = true))
+                    defs.forEach { f ->
+                        selections.putIfAbsent(f.field, "-1")
+                        filterDefs.add(
+                            FilterEntry(
+                                field = f.field,
+                                name = f.name,
+                                values = f.values,
+                                selected = selections[f.field] ?: "-1",
+                            ),
+                        )
+                    }
+                    filtersLoaded = true
+                    renderFilters()
+                    reload()
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    AppLog.w("BangumiIndex", "load filters failed", t)
+                    showHint("筛选项加载失败：${t.message ?: "未知错误"}")
+                    // 退回固定维度，至少保证能浏览
+                    filterDefs.clear()
+                    filterDefs.add(FilterEntry("order", "排序", ORDER_OPTIONS, order.toString(), isOrder = true))
+                    renderFilters()
+                    reload()
+                }
+            }
+    }
+
+    private fun renderFilters() {
+        val b = _binding ?: return
+        b.rowFilter1.removeAllViews()
+        b.rowFilter2.removeAllViews()
+        filterDefs.forEachIndexed { index, entry ->
+            addChip(if (index < 5) b.rowFilter1 else b.rowFilter2, entry)
+        }
+    }
+
+    private fun addChip(
+        parent: LinearLayout,
+        entry: FilterEntry,
+    ) {
+        val ctx = requireContext()
+        val label =
+            entry.values.firstOrNull { it.first == entry.selected }?.second
+                ?: "全部"
+        val view =
+            TextView(ctx).apply {
+                text = "${entry.name}：$label"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(MaterialColors.getColor(this, R.attr.blblOnPageBackdrop))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                isFocusable = true
+                setBackgroundResource(resolveAttrDrawable(R.attr.blblFocusBgRound))
+                setOnClickListener { showPicker(entry) }
+            }
+        val lp =
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { if (parent.childCount > 0) marginStart = dp(8) }
+        parent.addView(view, lp)
+    }
+
+    private fun showPicker(entry: FilterEntry) {
+        AppPopup.singleChoice(
+            context = requireContext(),
+            title = entry.name,
+            items = entry.values.map { it.second },
+            checkedIndex = entry.values.indexOfFirst { it.first == entry.selected },
+        ) { index, _ ->
+            val picked = entry.values.getOrNull(index) ?: return@singleChoice
+            entry.selected = picked.first
+            if (entry.isOrder) order = picked.first.toIntOrNull() ?: 0 else selections[entry.field] = picked.first
+            renderFilters()
+            reload()
+        }
+    }
+
+    private fun resolveAttrDrawable(attr: Int): Int {
+        val value = TypedValue()
+        requireContext().theme.resolveAttribute(attr, value, true)
+        return value.resourceId
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun reload() {
         loadJob?.cancel()
@@ -123,12 +223,15 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
                         BiliApi.pgcSeasonIndex(
                             seasonType = 1,
                             order = order,
-                            area = area,
-                            seasonVersion = seasonVersion,
-                            seasonStatus = seasonStatus,
-                            spokenLanguageType = spokenLanguageType,
-                            copyright = copyright,
-                            seasonMonth = seasonMonth,
+                            area = selections["area"] ?: "-1",
+                            seasonVersion = selections["season_version"] ?: "-1",
+                            isFinish = selections["is_finish"] ?: "-1",
+                            copyright = selections["copyright"] ?: "-1",
+                            seasonStatus = selections["season_status"] ?: "-1",
+                            spokenLanguageType = selections["spoken_language_type"] ?: "-1",
+                            seasonMonth = selections["season_month"] ?: "-1",
+                            styleId = selections["style_id"] ?: "-1",
+                            year = selections["year"] ?: "-1",
                             page = page,
                         )
                     if (page == 1) adapter.submit(result.items) else adapter.append(result.items)
@@ -137,11 +240,7 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
                     showHint(if (result.items.isEmpty() && page == 2) "没有符合条件的结果" else null)
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
-                    AppLog.w(
-                        "BangumiIndex",
-                        "load failed order=$order area=$area version=$seasonVersion status=$seasonStatus page=$page",
-                        t,
-                    )
+                    AppLog.w("BangumiIndex", "load failed selections=$selections order=$order page=$page", t)
                     showHint("加载失败：${t.message ?: "未知错误"}")
                 } finally {
                     loading = false
@@ -157,66 +256,6 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
         } else {
             b.tvHint.text = text
             b.tvHint.visibility = View.VISIBLE
-        }
-    }
-
-    private fun pickOrder() =
-        pickOption("排序", ORDER_OPTIONS, order) { value, label ->
-            order = value
-            binding.btnOrder.text = "排序：$label"
-        }
-
-    private fun pickArea() =
-        pickOption("地区", AREA_OPTIONS, area) { value, label ->
-            area = value
-            binding.btnArea.text = "地区：$label"
-        }
-
-    private fun pickVersion() =
-        pickOption("版本类型", VERSION_OPTIONS, seasonVersion) { value, label ->
-            seasonVersion = value
-            binding.btnVersion.text = "版本：$label"
-        }
-
-    private fun pickStatus() =
-        pickOption("状态", STATUS_OPTIONS, seasonStatus) { value, label ->
-            seasonStatus = value
-            binding.btnStatus.text = "状态：$label"
-        }
-
-    private fun pickSpoken() =
-        pickOption("配音类型", SPOKEN_OPTIONS, spokenLanguageType) { value, label ->
-            spokenLanguageType = value
-            binding.btnSpoken.text = "配音：$label"
-        }
-
-    private fun pickCopyright() =
-        pickOption("版权类型", COPYRIGHT_OPTIONS, copyright) { value, label ->
-            copyright = value
-            binding.btnCopyright.text = "版权：$label"
-        }
-
-    private fun pickMonth() =
-        pickOption("季度", MONTH_OPTIONS, seasonMonth) { value, label ->
-            seasonMonth = value
-            binding.btnMonth.text = "季度：$label"
-        }
-
-    private fun pickOption(
-        title: String,
-        options: List<Pair<Int, String>>,
-        current: Int,
-        onPicked: (Int, String) -> Unit,
-    ) {
-        AppPopup.singleChoice(
-            context = requireContext(),
-            title = title,
-            items = options.map { it.second },
-            checkedIndex = options.indexOfFirst { it.first == current },
-        ) { index, _ ->
-            val option = options.getOrNull(index) ?: return@singleChoice
-            onPicked(option.first, option.second)
-            reload()
         }
     }
 
@@ -269,25 +308,7 @@ class BangumiIndexFragment : Fragment(), RefreshKeyHandler {
     }
 
     private companion object {
-        val ORDER_OPTIONS: List<Pair<Int, String>> =
-            listOf(0 to "综合", 3 to "最多播放", 4 to "最近更新", 5 to "最高评分")
-
-        val AREA_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 2 to "日本", 3 to "美国")
-
-        val VERSION_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 1 to "正片", 2 to "剧场版", 3 to "OVA/其他")
-
-        val STATUS_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 1 to "完结")
-
-        val SPOKEN_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 1 to "原声", 2 to "中文配音")
-
-        val COPYRIGHT_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 3 to "独家")
-
-        val MONTH_OPTIONS: List<Pair<Int, String>> =
-            listOf(-1 to "全部", 1 to "1月", 4 to "4月", 7 to "7月", 10 to "10月")
+        val ORDER_OPTIONS: List<Pair<String, String>> =
+            listOf("0" to "综合", "1" to "最多追番", "3" to "最多播放", "4" to "最近更新", "5" to "最高评分")
     }
 }
