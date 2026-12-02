@@ -22,7 +22,7 @@
     <dimen name="wiliwili_detail_title_text_size">15sp</dimen>
     <dimen name="wiliwili_detail_title_margin_end">8dp</dimen>
     <dimen name="wiliwili_detail_meta_margin_top">5dp</dimen>
-    <dimen name="wiliwili_detail_meta_text_size">10sp</dimen>
+    <dimen name="wiliwili_detail_meta_text_size">12sp</dimen>
     <dimen name="wiliwili_detail_meta_padding_h">6dp</dimen>
     <dimen name="wiliwili_detail_meta_padding_v">4dp</dimen>
     <dimen name="wiliwili_detail_up_margin_top">6dp</dimen>
@@ -38,8 +38,8 @@
     <dimen name="wiliwili_detail_desc_corner_radius">12dp</dimen>
     <dimen name="wiliwili_detail_desc_padding_h">6dp</dimen>
     <dimen name="wiliwili_detail_desc_padding_v">5dp</dimen>
-    <!-- 与 meta 行（wiliwili_detail_meta_text_size）保持一致，9sp 在横屏下偏小。 -->
-    <dimen name="wiliwili_detail_desc_text_size">10sp</dimen>
+    <!-- 与 meta 行（wiliwili_detail_meta_text_size）保持一致；9sp/10sp 在横屏下都偏小。 -->
+    <dimen name="wiliwili_detail_desc_text_size">12sp</dimen>
     <dimen name="wiliwili_detail_action_corner_radius">10dp</dimen>
     <dimen name="wiliwili_detail_primary_height">40dp</dimen>
     <dimen name="wiliwili_detail_primary_min_width">96dp</dimen>
