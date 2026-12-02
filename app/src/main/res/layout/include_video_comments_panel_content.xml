@@ -25,7 +25,7 @@
             android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
             android:stateListAnimator="@animator/blbl_focus_scale"
             android:text="← 全部回复"
-            android:textColor="@color/player_button_tint"
+            android:textColor="@color/blbl_text_tv_pink"
             android:textSize="@dimen/player_comment_sort_chip_text_size"
             android:visibility="gone" />
 
@@ -51,7 +51,7 @@
             android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
             android:stateListAnimator="@animator/blbl_focus_scale"
             android:text="@string/player_comment_sort_hot"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/blbl_text_tv_pink"
             android:textSize="@dimen/player_comment_sort_chip_text_size" />
 
         <TextView
@@ -69,7 +69,7 @@
             android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
             android:stateListAnimator="@animator/blbl_focus_scale"
             android:text="@string/player_comment_sort_new"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/blbl_text_tv_pink"
             android:textSize="@dimen/player_comment_sort_chip_text_size" />
 
         <TextView
@@ -87,7 +87,7 @@
             android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
             android:stateListAnimator="@animator/blbl_focus_scale"
             android:text="写评论"
-            android:textColor="@color/player_button_tint"
+            android:textColor="@color/blbl_text_tv_pink"
             android:textSize="@dimen/player_comment_sort_chip_text_size" />
     </LinearLayout>
 

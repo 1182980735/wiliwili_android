@@ -474,8 +474,10 @@ internal class VideoCommentsPanelController(
     }
 
     private fun updateSortUi() {
-        val selected = ContextCompat.getColor(context, R.color.blbl_text)
-        val unselected = ContextCompat.getColor(context, R.color.blbl_text_secondary)
+        // 排序 chip 背景是浅灰绿（#1F4DB6AC），原先的白/浅灰字几乎不可读，
+        // 改用深色 + 降透明度区分选中态。
+        val selected = ContextCompat.getColor(context, R.color.blbl_text_tv_pink)
+        val unselected = androidx.core.graphics.ColorUtils.setAlphaComponent(selected, 0x99)
 
         val hotSelected = commentSort == VIDEO_COMMENT_SORT_HOT
         val newSelected = commentSort == VIDEO_COMMENT_SORT_NEW
