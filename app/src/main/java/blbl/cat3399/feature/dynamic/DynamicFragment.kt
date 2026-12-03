@@ -251,9 +251,11 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             )
         articleAdapter =
             DynamicArticleAdapter { article ->
-                // 转发视频动态同样直接进视频页
-                val bvid = article.bvid ?: article.forwardBvid
-                if (!bvid.isNullOrBlank()) {
+                // 转发类动态先开弹窗，弹窗里聚焦到视频再点才跳视频页；
+                // 只有自身就是视频投稿的动态才直接进视频页。
+                val bvid = article.bvid
+                val isForward = article.isForward || !article.forwardBvid.isNullOrBlank()
+                if (!bvid.isNullOrBlank() && !isForward) {
                     // 视频类动态直接进视频页，不再弹动态详情。
                     startActivity(
                         Intent(requireContext(), VideoDetailActivity::class.java)

@@ -406,8 +406,9 @@ internal fun showDynamicDetailPopup(
                                 setPadding(0, dp(8), 0, 0)
                                 ImageLoader.loadInto(this, ImageUrl.original(url))
                                 if (!fwdBvid.isNullOrBlank()) {
-                                    // 转发的是视频动态：点封面直接进视频页
+                                    // 转发的是视频动态：先聚焦到封面，再次点击才进视频页
                                     isClickable = true
+                                    isFocusable = true
                                     setOnClickListener {
                                         context.startActivity(
                                             Intent(context, VideoDetailActivity::class.java)
