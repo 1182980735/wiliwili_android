@@ -491,6 +491,22 @@ class UpDetailActivity : BaseActivity() {
         }
     }
 
+    /**
+     * 动态卡片不铺满：左右各留 25% 宽度，卡片本身占屏宽一半并居中。
+     * 其余 Tab（投稿 / 合集 / 收藏）保持铺满。
+     */
+    private fun applyDynamicCardWidth() {
+        val recycler = binding.recycler
+        val side =
+            if (currentTab == UpTab.DYNAMIC) {
+                (resources.displayMetrics.widthPixels * 0.25f).toInt()
+            } else {
+                0
+            }
+        if (recycler.paddingLeft == side && recycler.paddingRight == side) return
+        recycler.setPadding(side, recycler.paddingTop, side, recycler.paddingBottom)
+    }
+
     private fun switchTab(next: UpTab) {
         if (currentTab == next) return
         currentTab = next
@@ -535,6 +551,7 @@ class UpDetailActivity : BaseActivity() {
 
     private fun applyRecyclerForCurrentTab() {
         binding.recycler.clearOnScrollListeners()
+        applyDynamicCardWidth()
         binding.favoriteFolderTabs.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
         binding.btnFavoriteSearch.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
         binding.btnFavoriteSort.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
