@@ -3831,6 +3831,8 @@ object BiliApi {
                 item.optString("id_str", "").trim().toLongOrNull()
                     ?: item.optLong("id", 0L).takeIf { it > 0L }
                     ?: continue
+            // 直播推荐卡不是图文动态，进了图文流只会渲染成空白卡片。
+            if (item.optString("type") == "DYNAMIC_TYPE_LIVE_RCMD") continue
             val modulesRaw: Any? = item.opt("modules")
             val author = dynamicModule(modulesRaw, "module_author") ?: JSONObject()
             val dynamic = dynamicModule(modulesRaw, "module_dynamic") ?: JSONObject()

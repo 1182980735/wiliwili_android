@@ -263,6 +263,46 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 )
             }
         binding.recyclerDynamic.setHasFixedSize(true)
+        // 图文卡片之间用细线分隔：同为白色背景时难以区分条目边界。
+        binding.recyclerDynamic.addItemDecoration(
+            object : RecyclerView.ItemDecoration() {
+                private val paint =
+                    android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.LTGRAY
+                    }
+                private val density = resources.displayMetrics.density
+
+                // 用 onDrawOver：onDraw 的绘制会被 item 背景遮住。
+                override fun onDrawOver(
+                    c: android.graphics.Canvas,
+                    parent: RecyclerView,
+                    state: RecyclerView.State,
+                ) {
+                    // 视频 / 直播为卡片网格，不需要分隔线
+                    if (currentContentTab == 1 || currentContentTab == 3) return
+                    // blblFocusStrokeFocusOnlyColor 在部分主题下接近白色，分隔线会看不见，
+                    // 改用次级文字色并压低不透明度。
+                    paint.color =
+                        com.google.android.material.color.MaterialColors.getColor(
+                            parent,
+                            R.attr.blblOnPageBackdropSecondary,
+                        )
+                    paint.alpha = 70
+                    val thickness = (1 * density).toInt().coerceAtLeast(1)
+                    for (i in 0 until parent.childCount) {
+                        val child = parent.getChildAt(i) ?: continue
+                        c.drawRect(
+                            child.left.toFloat() + 16 * density,
+                            (child.bottom - thickness).toFloat(),
+                            (child.right - 16 * density).toFloat(),
+                            child.bottom.toFloat(),
+                            paint,
+                        )
+                    }
+                }
+            },
+        )
         binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpanForTab())
         binding.recyclerDynamic.adapter = articleAdapter
         binding.recyclerDynamic.itemAnimator = null

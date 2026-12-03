@@ -93,7 +93,7 @@ internal class DynamicArticleAdapter(
             // 正文：标题与摘要合并展示，超过阈值时折叠并提供「展开全部」。
             val body =
                 buildString {
-                    val title = item.title.takeIf { it.isNotBlank() && it != "动态" }
+                    val title = item.title.takeIf { it.isNotBlank() && it != "动态" && it != "转发动态" }
                     if (title != null) append(title)
                     val summary = item.summary.orEmpty()
                     if (summary.isNotBlank() && title?.contains(summary) != true) {
@@ -137,7 +137,8 @@ internal class DynamicArticleAdapter(
         private fun bindImages(item: DynamicArticleCard) {
             val container = binding.llImages
             container.removeAllViews()
-            val urls = item.imageUrls.take(MAX_IMAGES)
+            // 部分条目解析到的是单图字段 coverUrl，imageUrls 为空时回退，避免图片不渲染。
+            val urls = item.imageUrls.ifEmpty { listOfNotNull(item.coverUrl?.takeIf { it.isNotBlank() }) }.take(MAX_IMAGES)
             container.isVisible = urls.isNotEmpty()
             if (urls.isEmpty()) return
             val context = container.context
