@@ -1213,12 +1213,12 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    /** 各 Tab 的列数：图文动态单列大卡、视频按宽度分列、直播固定 3 列。 */
+    /** 各 Tab 的列数：图文动态双列、视频按宽度分列、直播固定 3 列。 */
     private fun desiredSpanForTab(): Int =
         when (currentContentTab) {
             1 -> spanCountForWidth()
             3 -> 3
-            else -> 1
+            else -> 2
         }
 
     private fun spanCountForWidth(): Int {

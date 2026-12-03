@@ -142,6 +142,26 @@ internal class DynamicArticleAdapter(
             if (urls.isEmpty()) return
             val context = container.context
             val gap = (6 * context.resources.displayMetrics.density).toInt()
+            if (urls.size == 1) {
+                // 单图（视频投稿类动态）：按封面 16:9 铺满卡片宽度，避免被压成扁条。
+                val iv =
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0)
+                    }
+                ImageLoader.loadInto(iv, ImageUrl.cover(urls.first()))
+                container.addView(iv)
+                container.post {
+                    val width = container.width
+                    if (width > 0) {
+                        iv.layoutParams =
+                            (iv.layoutParams as LinearLayout.LayoutParams).apply {
+                                height = width * 9 / 16
+                            }
+                    }
+                }
+                return
+            }
             val height = (108 * context.resources.displayMetrics.density).toInt()
             urls.forEachIndexed { index, url ->
                 val iv =
