@@ -339,6 +339,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/wiliwili_detail_title_accent_margin_end"
+        android:layout_marginTop="10dp"
         android:layout_marginEnd="@dimen/wiliwili_detail_title_margin_end"
         android:ellipsize="end"
         android:lineSpacingMultiplier="1.08"
