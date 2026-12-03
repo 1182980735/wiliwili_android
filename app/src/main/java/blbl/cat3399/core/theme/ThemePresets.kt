@@ -34,12 +34,6 @@ object ThemePresets {
             )
 
         return when (preset) {
-            AppPrefs.THEME_PRESET_TV_PINK ->
-                Spec(
-                    baseThemeRes = R.style.Theme_Blbl_Base_PinkLight,
-                    overlayRes = R.style.ThemeOverlay_Blbl_Accent_TvPink,
-                )
-
             AppPrefs.THEME_PRESET_TV_PINK_ILLUSTRATION ->
                 Spec(
                     baseThemeRes = R.style.Theme_Blbl_Base_TvPinkIllustration,

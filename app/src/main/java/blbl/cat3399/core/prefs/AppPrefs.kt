@@ -1448,7 +1448,6 @@ class AppPrefs(context: Context) {
 
         fun normalizeThemePreset(value: String?): String {
             return when (value?.trim()) {
-                THEME_PRESET_TV_PINK -> THEME_PRESET_TV_PINK
                 THEME_PRESET_TV_PINK_ILLUSTRATION -> THEME_PRESET_TV_PINK_ILLUSTRATION
                 THEME_PRESET_BLACK -> THEME_PRESET_BLACK
                 else -> THEME_PRESET_DEFAULT

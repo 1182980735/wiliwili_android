@@ -706,7 +706,6 @@ class SettingsInteractionHandler(
                 val options =
                     listOf(
                         blbl.cat3399.core.prefs.AppPrefs.THEME_PRESET_DEFAULT to "wiliwili",
-                        blbl.cat3399.core.prefs.AppPrefs.THEME_PRESET_TV_PINK to "小电视粉",
                         blbl.cat3399.core.prefs.AppPrefs.THEME_PRESET_TV_PINK_ILLUSTRATION to "经典",
                         blbl.cat3399.core.prefs.AppPrefs.THEME_PRESET_BLACK to "纯黑",
                     )
