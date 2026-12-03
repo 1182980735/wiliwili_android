@@ -159,9 +159,9 @@ internal class DynamicArticleAdapter(
                                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                                     )
                                 item.viewCount?.let {
-                                    tvDynVideoViews.isVisible = true
+                                    llDynVideoViews.isVisible = true
                                     tvDynVideoViews.text = Format.count(it)
-                                } ?: run { tvDynVideoViews.isVisible = false }
+                                } ?: run { llDynVideoViews.isVisible = false }
                                 val dur = item.durationSec ?: 0
                                 if (dur > 0) {
                                     tvDynVideoDuration.isVisible = true
