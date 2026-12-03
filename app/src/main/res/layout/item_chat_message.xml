@@ -6,6 +6,18 @@
     android:paddingHorizontal="12dp"
     android:paddingVertical="5dp">
 
+    <!-- 时间分隔：相邻消息间隔较大时显示（如「12月1日 03:27」「昨天 16:00」）。 -->
+    <TextView
+        android:id="@+id/tv_chat_time_separator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="6dp"
+            android:textColor="?attr/blblOnPageBackdropSecondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
     <TextView
         android:id="@+id/tv_chat_message"
         android:layout_width="wrap_content"
@@ -42,7 +54,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_chat_video"
-        android:layout_width="300dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clickable="true"
         android:focusable="true"

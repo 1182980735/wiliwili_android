@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.core.api.ChatEmote
@@ -28,6 +29,37 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/** 聊天时间文案：今天 / 昨天 / M月d日 + HH:mm。 */
+private fun formatChatTime(sec: Long): String {
+    val zone = TimeZone.getDefault()
+    val now = Calendar.getInstance(zone)
+    val target = Calendar.getInstance(zone).apply { timeInMillis = sec * 1000L }
+    val hhmm =
+        String.format(
+            Locale.getDefault(),
+            "%02d:%02d",
+            target.get(Calendar.HOUR_OF_DAY),
+            target.get(Calendar.MINUTE),
+        )
+    val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
+    val dayDiff = now.get(Calendar.DAY_OF_YEAR) - target.get(Calendar.DAY_OF_YEAR)
+    return when {
+        sameYear && dayDiff == 0 -> "今天 $hhmm"
+        sameYear && dayDiff == 1 -> "昨天 $hhmm"
+        else ->
+            String.format(
+                Locale.getDefault(),
+                "%d月%d日 %s",
+                target.get(Calendar.MONTH) + 1,
+                target.get(Calendar.DAY_OF_MONTH),
+                hhmm,
+            )
+    }
+}
 
 internal class ChatMessageAdapter(
     private val onVideoClick: (ChatVideoCard) -> Unit,
@@ -40,6 +72,11 @@ internal class ChatMessageAdapter(
 
     init {
         setHasStableIds(true)
+    }
+
+    private companion object {
+        /** 相邻消息间隔超过该值（秒）就插入时间分隔。 */
+        const val SEPARATOR_GAP_SEC = 300L
     }
 
     fun submit(list: List<ChatMessageItem>, newEmotes: Map<String, ChatEmote> = emptyMap()) {
@@ -84,6 +121,7 @@ internal class ChatMessageAdapter(
     }
 
     override fun onBindViewHolder(holder: Vh, position: Int) {
+        holder.bindTimeSeparator(separatorLabelFor(position))
         holder.bind(items[position], emotes, onVideoClick, ::getOrRequestEmoteBitmap)
     }
 
@@ -135,7 +173,25 @@ internal class ChatMessageAdapter(
         }
     }
 
+    /**
+     * 相邻消息间隔超过 5 分钟时插入时间分隔，与官方聊天记录一致。
+     * 首条消息总是显示分隔。
+     */
+    private fun separatorLabelFor(position: Int): String? {
+        val item = items.getOrNull(position) ?: return null
+        val current = item.timeSec
+        if (current <= 0L) return null
+        val prev = items.getOrNull(position - 1)?.timeSec ?: 0L
+        if (position > 0 && current - prev < SEPARATOR_GAP_SEC) return null
+        return formatChatTime(current)
+    }
+
     class Vh(private val binding: ItemChatMessageBinding) : RecyclerView.ViewHolder(binding.root) {
+        fun bindTimeSeparator(label: String?) {
+            binding.tvChatTimeSeparator.isVisible = label != null
+            binding.tvChatTimeSeparator.text = label.orEmpty()
+        }
+
         fun bind(
             item: ChatMessageItem,
             emotes: Map<String, ChatEmote>,
@@ -168,14 +224,13 @@ internal class ChatMessageAdapter(
 
             if (video != null) {
                 binding.tvChatVideoTitle.text = video.title
-                val stats =
-                    buildList {
-                        video.viewCount?.let { add("${Format.count(it)}播放") }
-                        video.danmakuCount?.let { add("${Format.count(it)}弹幕") }
-                    }.joinToString(" · ")
+                // 官方样式：时间一行、互动数（评论/弹幕）一行。
                 binding.tvChatVideoMeta.text =
-                    listOfNotNull(video.description?.takeIf { it.isNotBlank() }, stats.takeIf { it.isNotBlank() })
-                        .joinToString(" · ")
+                    buildList {
+                        formatChatTime(item.timeSec).takeIf { it.isNotBlank() }?.let { add(it) }
+                        video.danmakuCount?.let { add("评论 ${Format.count(it)}") }
+                            ?: video.viewCount?.let { add("播放 ${Format.count(it)}") }
+                    }.joinToString("\n")
                 binding.tvChatVideoDuration.visibility = if (video.durationSec > 0) View.VISIBLE else View.GONE
                 if (video.durationSec > 0) {
                     binding.tvChatVideoDuration.text = Format.duration(video.durationSec)
