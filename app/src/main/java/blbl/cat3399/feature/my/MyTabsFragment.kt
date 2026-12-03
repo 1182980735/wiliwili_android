@@ -22,6 +22,7 @@ import blbl.cat3399.core.ui.findCurrentViewPagerChildFragment
 import blbl.cat3399.core.ui.findCurrentViewPagerChildFragmentAs
 import blbl.cat3399.core.ui.postIfAlive
 import blbl.cat3399.core.ui.requestFocusSelectedTab
+import androidx.core.view.isVisible
 import blbl.cat3399.databinding.FragmentMyTabsBinding
 import blbl.cat3399.feature.following.FollowingListActivity
 import blbl.cat3399.feature.following.UpDetailActivity
@@ -99,16 +100,19 @@ class MyTabsFragment : Fragment(), MyTabContentSwitchFocusHost, BackPressHandler
                     .putExtra(FollowingListActivity.EXTRA_MODE, FollowingListActivity.MODE_FANS),
             )
         }
-        binding.ivMyAvatar.setOnClickListener {
-            if (profileMid <= 0L) return@setOnClickListener
-            startActivity(
-                Intent(requireContext(), UpDetailActivity::class.java)
-                    .putExtra(UpDetailActivity.EXTRA_MID, profileMid)
-                    .putExtra(UpDetailActivity.EXTRA_NAME, profileName)
-                    .putExtra(UpDetailActivity.EXTRA_AVATAR, profileAvatarUrl)
-                    .putExtra(UpDetailActivity.EXTRA_SIGN, profileSign),
-            )
+        val openMySpace: () -> Unit = {
+            if (profileMid > 0L) {
+                startActivity(
+                    Intent(requireContext(), UpDetailActivity::class.java)
+                        .putExtra(UpDetailActivity.EXTRA_MID, profileMid)
+                        .putExtra(UpDetailActivity.EXTRA_NAME, profileName)
+                        .putExtra(UpDetailActivity.EXTRA_AVATAR, profileAvatarUrl)
+                        .putExtra(UpDetailActivity.EXTRA_SIGN, profileSign),
+                )
+            }
         }
+        binding.ivMyAvatar.setOnClickListener { openMySpace() }
+        binding.btnMySpace.setOnClickListener { openMySpace() }
         loadProfileHeader()
     }
 
@@ -267,11 +271,12 @@ class MyTabsFragment : Fragment(), MyTabContentSwitchFocusHost, BackPressHandler
                         b.tvMyName.text = "未登录"
                         b.tvMyUid.text = ""
                         b.tvMyLevel.text = "Lv0"
+                        b.tvMyVip.isVisible = false
+                        b.tvMyWallet.isVisible = false
                         b.tvMyExp.text = ""
                         b.tvMyStatDynamic.text = "--"
                         b.tvMyStatFollowing.text = "--"
                         b.tvMyStatFollower.text = "--"
-                        b.tvMyStatCoins.text = "--"
                         return@launch
                     }
 
@@ -297,12 +302,25 @@ class MyTabsFragment : Fragment(), MyTabContentSwitchFocusHost, BackPressHandler
                     b.tvMyName.text = profileName
                     b.tvMyUid.text = getString(R.string.label_uid_fmt, mid.toString())
                     b.tvMyLevel.text = getString(R.string.label_level_fmt, level)
+                    // 大会员：vip.status=1 生效，vip.type=2 为年度、1 为月度。
+                    val vip = data?.optJSONObject("vip")
+                    val isVip = (vip?.optInt("status") ?: 0) == 1
+                    b.tvMyVip.isVisible = isVip
+                    if (isVip) {
+                        b.tvMyVip.text =
+                            if ((vip?.optInt("type") ?: 0) == 2) "年度大会员" else "大会员"
+                    }
                     val sign = data?.optString("sign", "").orEmpty().trim()
                     b.tvMyExp.text = sign.ifBlank { "这个人很神秘，什么都没有写" }
+                    // nav 的 money 是 B 币余额、coins 是硬币数，两者不同，需分别展示。
+                    // nav 字段实测：money 是硬币数，B 币在 wallet.bcoin_balance。
+                    val bcoin = data?.optJSONObject("wallet")?.optDouble("bcoin_balance", 0.0) ?: 0.0
+                    val coins = data?.optDouble("money", 0.0) ?: 0.0
+                    b.tvMyWallet.isVisible = true
+                    b.tvMyWallet.text = "B币：${formatCoins(bcoin)}　硬币：${formatCoins(coins)}"
                     b.tvMyStatDynamic.text = compactCount(dynamicCount)
                     b.tvMyStatFollowing.text = compactCount(stat?.following ?: 0L)
                     b.tvMyStatFollower.text = compactCount(stat?.follower ?: 0L)
-                    b.tvMyStatCoins.text = formatCoins(parseCoins(data))
                     ImageLoader.loadInto(b.ivMyAvatar, ImageUrl.avatar(avatarUrl))
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
