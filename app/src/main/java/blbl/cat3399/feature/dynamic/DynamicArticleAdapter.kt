@@ -12,6 +12,7 @@ import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemDynamicArticleBinding
+import blbl.cat3399.databinding.ItemDynamicVideoThumbBinding
 
 /**
  * 图文动态卡片适配器。
@@ -145,6 +146,43 @@ internal class DynamicArticleAdapter(
             val gap = (6 * context.resources.displayMetrics.density).toInt()
             if (urls.size == 1) {
                 // 单图（视频投稿类动态）：按封面 16:9 铺满卡片宽度，避免被压成扁条。
+                val isVideo = !item.bvid.isNullOrBlank()
+                if (isVideo) {
+                    val thumb =
+                        ItemDynamicVideoThumbBinding
+                            .inflate(LayoutInflater.from(context), container, false)
+                            .apply {
+                                root.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0)
+                                ivDynVideoCover.layoutParams =
+                                    android.widget.FrameLayout.LayoutParams(
+                                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                    )
+                                item.viewCount?.let {
+                                    tvDynVideoViews.isVisible = true
+                                    tvDynVideoViews.text = Format.count(it)
+                                } ?: run { tvDynVideoViews.isVisible = false }
+                                val dur = item.durationSec ?: 0
+                                if (dur > 0) {
+                                    tvDynVideoDuration.isVisible = true
+                                    tvDynVideoDuration.text = Format.duration(dur)
+                                } else {
+                                    tvDynVideoDuration.isVisible = false
+                                }
+                            }
+                    ImageLoader.loadInto(thumb.ivDynVideoCover, ImageUrl.cover(urls.first()))
+                    container.addView(thumb.root)
+                    container.post {
+                        val width = container.width
+                        if (width > 0) {
+                            thumb.root.layoutParams =
+                                (thumb.root.layoutParams as LinearLayout.LayoutParams).apply {
+                                    height = width * 9 / 16
+                                }
+                        }
+                    }
+                    return
+                }
                 val iv =
                     ImageView(context).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP

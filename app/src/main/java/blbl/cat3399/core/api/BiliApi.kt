@@ -3028,6 +3028,10 @@ object BiliApi {
         val forwardText: String? = null,
         /** 转发动态的原配图。 */
         val forwardImages: List<String> = emptyList(),
+        /** 视频类动态的播放量（角标展示）。 */
+        val viewCount: Long? = null,
+        /** 视频类动态的时长秒数（角标展示）。 */
+        val durationSec: Int? = null,
     )
 
     data class DynamicArticlePage(
@@ -3082,6 +3086,18 @@ object BiliApi {
         val rawItemCount: Int,
     )
 
+    /** 解析 "01:23" 或 "1:02:03" 形式的时长文本。 */
+    private fun parseDurationText(text: String): Int? {
+        val raw = text.trim()
+        if (raw.isBlank()) return null
+        val parts = raw.split(":").mapNotNull { it.trim().toIntOrNull() }
+        return when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> null
+        }
+    }
+
     /** 把视频投稿类动态映射成动态卡片，供空间页动态流统一展示。 */
     private fun VideoCard.toDynamicArticleCard(): DynamicArticleCard? {
         if (bvid.isBlank()) return null
@@ -3102,6 +3118,8 @@ object BiliApi {
             commentOid = aid,
             commentType = 1,
             imageUrls = listOfNotNull(coverUrl.takeIf { it.isNotBlank() }),
+            viewCount = view,
+            durationSec = durationSec.takeIf { it > 0 },
         )
     }
 
@@ -3875,6 +3893,19 @@ object BiliApi {
                     ?: article.optJSONArray("covers")?.optString(0, "")?.trim()?.takeIf { it.isNotBlank() }
                     ?: archive.optString("cover", "").trim().takeIf { it.isNotBlank() }
             val safeCover = cover?.takeIf { it.isNotBlank() && it.lowercase() != "null" }
+            // 视频类动态的播放量与时长：archive.stat.play 为字符串，duration 为秒或 duration_text。
+            val playCount =
+                dynArchive.optJSONObject("stat")?.optString("play", "")?.toLongOrNull()
+                    ?: archive.optJSONObject("stat")?.optString("play", "")?.toLongOrNull()
+                    ?: dynArchive.optLong("play", 0L).takeIf { it > 0L }
+                    ?: archive.optLong("play", 0L).takeIf { it > 0L }
+            val durationSec =
+                dynArchive.optInt("duration", 0).takeIf { it > 0 }
+                    ?: archive.optInt("duration", 0).takeIf { it > 0 }
+                    ?: parseDurationText(
+                        dynArchive.optString("duration_text", "")
+                            .ifBlank { archive.optString("duration_text", "") },
+                    )
             // 多图：官方图文动态按张数铺九宫格，这里收集全部图片地址。
             val imageUrls =
                 buildList {
@@ -3939,6 +3970,8 @@ object BiliApi {
                     forwardAuthor = forwardDetail?.authorName,
                     forwardText = forwardDetail?.text ?: forwardDetail?.title,
                     forwardImages = forwardDetail?.imageUrls.orEmpty(),
+                    viewCount = playCount,
+                    durationSec = durationSec,
                 ),
             )
         }

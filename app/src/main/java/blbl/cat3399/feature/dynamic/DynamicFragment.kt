@@ -251,7 +251,19 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             )
         articleAdapter =
             DynamicArticleAdapter { article ->
-                showDynamicDetailPopup(requireContext(), article, lifecycleScope)
+                val bvid = article.bvid
+                if (!bvid.isNullOrBlank()) {
+                    // 视频类动态直接进视频页，不再弹动态详情。
+                    startActivity(
+                        Intent(requireContext(), VideoDetailActivity::class.java)
+                            .putExtra(VideoDetailActivity.EXTRA_BVID, bvid)
+                            .putExtra(VideoDetailActivity.EXTRA_AID, article.aid ?: 0L)
+                            .putExtra(VideoDetailActivity.EXTRA_TITLE, article.title)
+                            .putExtra(VideoDetailActivity.EXTRA_COVER_URL, article.coverUrl.orEmpty()),
+                    )
+                } else {
+                    showDynamicDetailPopup(requireContext(), article, lifecycleScope)
+                }
             }
         liveAdapter =
             LiveRoomAdapter { _, room ->
