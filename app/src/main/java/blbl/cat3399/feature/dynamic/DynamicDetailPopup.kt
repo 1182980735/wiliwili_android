@@ -1,6 +1,7 @@
 package blbl.cat3399.feature.dynamic
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.text.InputType
 import android.view.Gravity
@@ -20,6 +21,8 @@ import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.popup.AppPopup
+import blbl.cat3399.core.util.Format
+import blbl.cat3399.feature.video.VideoDetailActivity
 import blbl.cat3399.core.ui.popup.PopupAction
 import blbl.cat3399.core.ui.popup.PopupActionRole
 import blbl.cat3399.feature.comment.showCommentComposer
@@ -394,6 +397,7 @@ internal fun showDynamicDetailPopup(
                                 setPadding(0, dp(6), 0, 0)
                             })
                         }
+                        val fwdBvid = forward.bvid
                         forward.imageUrls.forEach { url ->
                             column.addView(ImageView(dialogContext).apply {
                                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -401,7 +405,35 @@ internal fun showDynamicDetailPopup(
                                 scaleType = ImageView.ScaleType.FIT_CENTER
                                 setPadding(0, dp(8), 0, 0)
                                 ImageLoader.loadInto(this, ImageUrl.original(url))
+                                if (!fwdBvid.isNullOrBlank()) {
+                                    // 转发的是视频动态：点封面直接进视频页
+                                    isClickable = true
+                                    setOnClickListener {
+                                        context.startActivity(
+                                            Intent(context, VideoDetailActivity::class.java)
+                                                .putExtra(VideoDetailActivity.EXTRA_BVID, fwdBvid)
+                                                .putExtra(VideoDetailActivity.EXTRA_AID, forward.aid ?: 0L)
+                                                .putExtra(VideoDetailActivity.EXTRA_TITLE, forward.title.orEmpty()),
+                                        )
+                                    }
+                                }
                             })
+                        }
+                        // 转发视频动态补充播放量与时长
+                        if (!fwdBvid.isNullOrBlank()) {
+                            val meta =
+                                buildList {
+                                    forward.viewCount?.let { add("${Format.count(it)}播放") }
+                                    forward.durationSec?.takeIf { it > 0 }?.let { add(Format.duration(it)) }
+                                }.joinToString(" · ")
+                            if (meta.isNotBlank()) {
+                                column.addView(TextView(dialogContext).apply {
+                                    this.text = meta
+                                    textSize = 12f
+                                    setTextColor(Color.GRAY)
+                                    setPadding(0, dp(4), 0, 0)
+                                })
+                            }
                         }
                     }
                     card.addView(column)

@@ -3032,6 +3032,12 @@ object BiliApi {
         val viewCount: Long? = null,
         /** 视频类动态的时长秒数（角标展示）。 */
         val durationSec: Int? = null,
+        /** 转发内容为视频动态时的视频信息，用于卡片封面角标与点击跳转。 */
+        val forwardBvid: String? = null,
+        val forwardAid: Long? = null,
+        val forwardCoverUrl: String? = null,
+        val forwardDurationSec: Int? = null,
+        val forwardViewCount: Long? = null,
     )
 
     data class DynamicArticlePage(
@@ -3054,6 +3060,12 @@ object BiliApi {
         val text: String?,
         val imageUrls: List<String> = emptyList(),
         val contentBlocks: List<DynamicContentBlock> = emptyList(),
+        /** 转发内容若为视频动态，这里带出视频信息，用于卡片角标与点击跳转。 */
+        val bvid: String? = null,
+        val aid: Long? = null,
+        val coverUrl: String? = null,
+        val durationSec: Int? = null,
+        val viewCount: Long? = null,
     )
 
     data class DynamicDetail(
@@ -3374,6 +3386,10 @@ object BiliApi {
         val user = author.optJSONObject("user") ?: JSONObject()
         val name = user.optString("name", "").trim().ifBlank { author.optString("name", "").trim() }
         if (name.isBlank() && descText.isNullOrBlank() && blocks.isEmpty() && images.isEmpty()) return null
+        val fwdBvid =
+            archive.optString("bvid", "").trim().takeIf { it.isNotBlank() }
+                ?: major.optJSONObject("dyn_archive")?.optString("bvid", "")?.trim()?.takeIf { it.isNotBlank() }
+        val fwdStat = archive.optJSONObject("stat")
         return DynamicForwardDetail(
             authorName = name.ifBlank { "原动态" },
             authorFace = user.optString("face", "").trim().takeIf { it.isNotBlank() }
@@ -3382,6 +3398,13 @@ object BiliApi {
             text = descText,
             imageUrls = images,
             contentBlocks = blocks,
+            bvid = fwdBvid,
+            aid = archive.optLong("aid", 0L).takeIf { it > 0L },
+            coverUrl = archive.optString("cover", "").trim().takeIf { it.isNotBlank() } ?: images.firstOrNull(),
+            durationSec =
+                archive.optInt("duration", 0).takeIf { it > 0 }
+                    ?: parseDurationText(archive.optString("duration_text", "")),
+            viewCount = fwdStat?.optString("play", "")?.toLongOrNull(),
         )
     }
 
@@ -3970,6 +3993,11 @@ object BiliApi {
                     forwardAuthor = forwardDetail?.authorName,
                     forwardText = forwardDetail?.text ?: forwardDetail?.title,
                     forwardImages = forwardDetail?.imageUrls.orEmpty(),
+                    forwardBvid = forwardDetail?.bvid,
+                    forwardAid = forwardDetail?.aid,
+                    forwardCoverUrl = forwardDetail?.coverUrl,
+                    forwardDurationSec = forwardDetail?.durationSec,
+                    forwardViewCount = forwardDetail?.viewCount,
                     viewCount = playCount,
                     durationSec = durationSec,
                 ),

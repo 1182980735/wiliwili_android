@@ -138,15 +138,23 @@ internal class DynamicArticleAdapter(
         private fun bindImages(item: DynamicArticleCard) {
             val container = binding.llImages
             container.removeAllViews()
-            // 部分条目解析到的是单图字段 coverUrl，imageUrls 为空时回退，避免图片不渲染。
-            val urls = item.imageUrls.ifEmpty { listOfNotNull(item.coverUrl?.takeIf { it.isNotBlank() }) }.take(MAX_IMAGES)
+            // 转发视频动态优先用原视频封面；其余用自身多图，再回退单图 coverUrl。
+            val forwardVideo = !item.forwardBvid.isNullOrBlank() && !item.forwardCoverUrl.isNullOrBlank()
+            val urls =
+                (
+                    if (forwardVideo) {
+                        listOfNotNull(item.forwardCoverUrl)
+                    } else {
+                        item.imageUrls.ifEmpty { listOfNotNull(item.coverUrl?.takeIf { it.isNotBlank() }) }
+                    }
+                ).take(MAX_IMAGES)
             container.isVisible = urls.isNotEmpty()
             if (urls.isEmpty()) return
             val context = container.context
             val gap = (6 * context.resources.displayMetrics.density).toInt()
             if (urls.size == 1) {
                 // 单图（视频投稿类动态）：按封面 16:9 铺满卡片宽度，避免被压成扁条。
-                val isVideo = !item.bvid.isNullOrBlank()
+                val isVideo = !item.bvid.isNullOrBlank() || !item.forwardBvid.isNullOrBlank()
                 if (isVideo) {
                     val thumb =
                         ItemDynamicVideoThumbBinding
@@ -158,11 +166,11 @@ internal class DynamicArticleAdapter(
                                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                                         android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                                     )
-                                item.viewCount?.let {
+                                (item.viewCount ?: item.forwardViewCount)?.let {
                                     llDynVideoViews.isVisible = true
                                     tvDynVideoViews.text = Format.count(it)
                                 } ?: run { llDynVideoViews.isVisible = false }
-                                val dur = item.durationSec ?: 0
+                                val dur = item.durationSec ?: item.forwardDurationSec ?: 0
                                 if (dur > 0) {
                                     tvDynVideoDuration.isVisible = true
                                     tvDynVideoDuration.text = Format.duration(dur)
