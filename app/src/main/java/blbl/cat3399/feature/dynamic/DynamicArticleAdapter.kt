@@ -137,6 +137,8 @@ internal class DynamicArticleAdapter(
                 binding.tvForwardAuthor.text = item.forwardAuthor?.let { "@$it" }.orEmpty()
                 binding.tvForwardText.text = item.forwardText.orEmpty()
                 binding.tvForwardText.isVisible = !item.forwardText.isNullOrBlank()
+                // 转发原动态的配图（此前只解析未渲染）
+                bindRowImages(binding.llForwardImages, item.forwardImages)
             }
 
             bindImages(item)
@@ -152,6 +154,35 @@ internal class DynamicArticleAdapter(
             binding.root.setOnClickListener(openDetail)
             binding.btnDynamicComment.setOnClickListener(openDetail)
             binding.btnExpandText.setOnFocusChangeListener(null)
+        }
+
+        /**
+         * 通用横排缩略图：转发原动态配图用，固定高度、等宽平分，
+         * 与主图区的视频封面逻辑区分开（原动态是图文，不需要 16:9 或角标）。
+         */
+        private fun bindRowImages(
+            container: LinearLayout,
+            urls: List<String>,
+        ) {
+            container.removeAllViews()
+            val shown = urls.take(MAX_IMAGES)
+            container.isVisible = shown.isNotEmpty()
+            if (shown.isEmpty()) return
+            val context = container.context
+            val gap = (6 * context.resources.displayMetrics.density).toInt()
+            val height = (100 * context.resources.displayMetrics.density).toInt()
+            shown.forEachIndexed { index, url ->
+                val iv =
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, height, 1f).apply {
+                                if (index > 0) marginStart = gap
+                            }
+                    }
+                ImageLoader.loadInto(iv, ImageUrl.cover(url))
+                container.addView(iv)
+            }
         }
 
         /** 多图横排：最多展示 3 张，超出部分忽略（点卡片进详情可看全部）。 */

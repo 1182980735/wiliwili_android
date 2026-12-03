@@ -404,7 +404,8 @@ internal fun showDynamicDetailPopup(
                                 adjustViewBounds = true
                                 scaleType = ImageView.ScaleType.FIT_CENTER
                                 setPadding(0, dp(8), 0, 0)
-                                ImageLoader.loadInto(this, ImageUrl.original(url))
+                                // 原图动辄数 MB，解码易失败（表现为黑块），转发配图用缩放版
+                                ImageLoader.loadInto(this, ImageUrl.cover(url))
                                 if (!fwdBvid.isNullOrBlank()) {
                                     // 转发的是视频动态：先聚焦到封面，再次点击才进视频页
                                     isClickable = true
