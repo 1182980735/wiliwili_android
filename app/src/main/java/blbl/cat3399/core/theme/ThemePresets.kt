@@ -46,6 +46,12 @@ object ThemePresets {
                     overlayRes = R.style.ThemeOverlay_Blbl_Accent_Classic,
                 )
 
+            AppPrefs.THEME_PRESET_BLACK ->
+                Spec(
+                    baseThemeRes = R.style.Theme_Blbl_Base_Black,
+                    overlayRes = null,
+                )
+
             else ->
                 Spec(
                     baseThemeRes = R.style.Theme_Blbl_Base_WiliWiliLight,

@@ -1089,6 +1089,7 @@ class AppPrefs(context: Context) {
         const val THEME_PRESET_DEFAULT = "default"
         const val THEME_PRESET_TV_PINK = "tv_pink"
         const val THEME_PRESET_TV_PINK_ILLUSTRATION = "tv_pink_illustration"
+        const val THEME_PRESET_BLACK = "black"
 
         const val FOLLOWING_LIST_ORDER_FOLLOW_TIME = "follow_time"
         const val FOLLOWING_LIST_ORDER_RECENT_VISIT = "recent_visit"
@@ -1449,6 +1450,7 @@ class AppPrefs(context: Context) {
             return when (value?.trim()) {
                 THEME_PRESET_TV_PINK -> THEME_PRESET_TV_PINK
                 THEME_PRESET_TV_PINK_ILLUSTRATION -> THEME_PRESET_TV_PINK_ILLUSTRATION
+                THEME_PRESET_BLACK -> THEME_PRESET_BLACK
                 else -> THEME_PRESET_DEFAULT
             }
         }
