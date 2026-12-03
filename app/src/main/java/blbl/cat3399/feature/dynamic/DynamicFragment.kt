@@ -28,6 +28,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.core.api.BiliApi
+import blbl.cat3399.core.api.LiveApi
+import blbl.cat3399.feature.live.LivePlayerActivity
+import blbl.cat3399.feature.live.LiveRoomAdapter
 import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.Following
@@ -104,6 +107,11 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     private lateinit var followAdapter: FollowingAdapter
     private lateinit var videoAdapter: VideoCardAdapter
     private lateinit var articleAdapter: DynamicArticleAdapter
+    private lateinit var liveAdapter: LiveRoomAdapter
+    private var livePage: Int = 1
+    private var liveHasMore: Boolean = true
+    private var liveLoading: Boolean = false
+    private var liveRequestToken: Int = 0
 
     private val loggedIn: Boolean
         get() = BiliClient.cookies.hasSessData()
@@ -245,6 +253,15 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             DynamicArticleAdapter { article ->
                 showDynamicDetailPopup(requireContext(), article, lifecycleScope)
             }
+        liveAdapter =
+            LiveRoomAdapter { _, room ->
+                startActivity(
+                    Intent(requireContext(), LivePlayerActivity::class.java)
+                        .putExtra(LivePlayerActivity.EXTRA_ROOM_ID, room.roomId)
+                        .putExtra(LivePlayerActivity.EXTRA_TITLE, room.title)
+                        .putExtra(LivePlayerActivity.EXTRA_UNAME, room.uname),
+                )
+            }
         binding.recyclerDynamic.setHasFixedSize(true)
         binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), spanCountForWidth())
         binding.recyclerDynamic.adapter = articleAdapter
@@ -266,10 +283,18 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         override fun onRightEdge() = Unit
 
                         override fun canLoadMore(): Boolean =
-                            if (currentContentTab == 1) endReached.not() else articleEndReached.not()
+                            when (currentContentTab) {
+                                1 -> endReached.not()
+                                3 -> liveHasMore
+                                else -> articleEndReached.not()
+                            }
 
                         override fun loadMore() {
-                            if (currentContentTab == 1) loadMoreFeed() else loadMoreArticles()
+                            when (currentContentTab) {
+                                1 -> loadMoreFeed()
+                                3 -> loadMoreLive()
+                                else -> loadMoreArticles()
+                            }
                         }
                     },
                 config =
@@ -282,20 +307,29 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (dy <= 0) return
-                    if (currentContentTab == 1) {
-                        if ((isLoadingMore).or(endReached)) return
-                    } else {
-                        if ((articleIsLoading).or(articleEndReached)) return
+                    when (currentContentTab) {
+                        1 -> if ((isLoadingMore).or(endReached)) return
+                        3 -> if (liveLoading || !liveHasMore) return
+                        else -> if ((articleIsLoading).or(articleEndReached)) return
                     }
                     if (binding.swipeRefresh.isRefreshing) return
 
                     val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
                     val lastVisible = lm.findLastVisibleItemPosition()
-                    val total = if (currentContentTab == 1) videoAdapter.itemCount else articleAdapter.itemCount
+                    val total =
+                        when (currentContentTab) {
+                            1 -> videoAdapter.itemCount
+                            3 -> liveAdapter.itemCount
+                            else -> articleAdapter.itemCount
+                        }
                     if (total <= 0) return
 
                     if (total - lastVisible - 1 <= 8) {
-                        loadMoreFeed()
+                        when (currentContentTab) {
+                            1 -> loadMoreFeed()
+                            3 -> loadMoreLive()
+                            else -> loadMoreArticles()
+                        }
                     }
                 }
             },
@@ -418,7 +452,11 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
 
                 userMid = mid
                 resetAndLoadFollowings()
-                if (resetFeed) resetAndLoadFeed() else loadMoreFeed()
+                when {
+                    currentContentTab == 3 -> resetAndLoadLive()
+                    resetFeed -> resetAndLoadFeed()
+                    else -> loadMoreFeed()
+                }
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.e("Dynamic", "load failed", t)
@@ -542,6 +580,53 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         if (this::articleAdapter.isInitialized) articleAdapter.submit(emptyList())
         _binding?.swipeRefresh?.isRefreshing = true
         if (currentContentTab == 1) loadMoreFeed() else loadMoreArticles()
+    }
+
+    /** 直播 Tab：关注的主播当前正在直播的直播间。 */
+    private fun resetAndLoadLive() {
+        livePage = 1
+        liveHasMore = true
+        liveLoading = false
+        liveRequestToken++
+        if (this::liveAdapter.isInitialized) liveAdapter.submit(emptyList())
+        _binding?.swipeRefresh?.isRefreshing = true
+        loadMoreLive()
+    }
+
+    private fun loadMoreLive() {
+        if (liveLoading || !liveHasMore) return
+        if (!BiliClient.cookies.hasSessData()) {
+            liveHasMore = false
+            _binding?.swipeRefresh?.isRefreshing = false
+            context?.let { AppToast.show(it, "登录后可查看关注的主播直播") }
+            return
+        }
+        val token = liveRequestToken
+        liveLoading = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = LiveApi.liveFollowing(page = livePage, pageSize = 10)
+                if (token != liveRequestToken) return@launch
+                if (livePage == 1) liveAdapter.submit(result.items) else liveAdapter.append(result.items)
+                livePage += 1
+                liveHasMore = result.hasMore
+                _binding?.recyclerDynamic?.post { maybeFocusFirstLiveRoom() }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLog.e("Dynamic", "load live failed page=$livePage", t)
+            } finally {
+                if (token == liveRequestToken) _binding?.swipeRefresh?.isRefreshing = false
+                liveLoading = false
+            }
+        }
+    }
+
+    private fun maybeFocusFirstLiveRoom() {
+        val b = _binding ?: return
+        if (currentContentTab != 3) return
+        if (liveAdapter.itemCount <= 0) return
+        val lm = b.recyclerDynamic.layoutManager as? GridLayoutManager ?: return
+        lm.findViewByPosition(0)?.let { if (!it.hasFocus()) it.requestFocus() }
     }
 
     private fun resetAndLoadArticles() {
@@ -1226,6 +1311,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         tabLayout.addTab(tabLayout.newTab().setText("全部"))
         tabLayout.addTab(tabLayout.newTab().setText("视频"))
         tabLayout.addTab(tabLayout.newTab().setText("其他"))
+        tabLayout.addTab(tabLayout.newTab().setText("直播"))
         tabLayout.addOnTabSelectedListener(
             object : TabLayout.OnTabSelectedListener {
                 override fun onTabSelected(tab: TabLayout.Tab) {
@@ -1267,19 +1353,29 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         b.recyclerDynamic.postIfAlive(isAlive = { _binding === b && isResumed }) {
             if (token != contentTabSwitchToken) return@postIfAlive
             parkFocusForDataSetReset(followingListController, dynamicGridController)
-            val desiredSpan = spanCountForWidth()
+            // 直播间卡片是横向大卡，单列展示；其余 Tab 按宽度分列。
+            val desiredSpan = if (safeIndex == 3) 1 else spanCountForWidth()
             val lm = b.recyclerDynamic.layoutManager as? GridLayoutManager
             if (lm == null) {
                 b.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpan)
             } else if (lm.spanCount != desiredSpan) {
                 lm.spanCount = desiredSpan
             }
-            if (safeIndex == 1) {
-                b.recyclerDynamic.adapter = videoAdapter
-                if (videoAdapter.itemCount <= 0) resetAndLoadFeed()
-            } else {
-                b.recyclerDynamic.adapter = articleAdapter
-                resetAndLoadArticles()
+            when (safeIndex) {
+                1 -> {
+                    b.recyclerDynamic.adapter = videoAdapter
+                    if (videoAdapter.itemCount <= 0) resetAndLoadFeed()
+                }
+
+                3 -> {
+                    b.recyclerDynamic.adapter = liveAdapter
+                    if (liveAdapter.itemCount <= 0) resetAndLoadLive()
+                }
+
+                else -> {
+                    b.recyclerDynamic.adapter = articleAdapter
+                    resetAndLoadArticles()
+                }
             }
             b.recyclerDynamic.postIfAlive(isAlive = { _binding === b && isResumed }) {
                 unparkFocusAfterDataSetReset(followingListController, dynamicGridController)
