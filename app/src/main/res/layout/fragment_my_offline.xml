@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/blblContentBackground">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_offline"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tv_offline_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:text="还没有离线缓存的视频\n在视频详情页选择「下载」后，完成的视频会出现在这里"
+        android:textColor="?attr/blblOnPageBackdropSecondary"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+</FrameLayout>

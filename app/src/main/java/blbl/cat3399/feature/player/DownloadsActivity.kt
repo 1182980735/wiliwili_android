@@ -16,6 +16,7 @@ import android.widget.ScrollView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import blbl.cat3399.core.download.DownloadPlayback
 import blbl.cat3399.core.download.DownloadTask
 import blbl.cat3399.core.download.DownloadTaskStore
 import blbl.cat3399.core.log.AppLog
@@ -104,35 +105,9 @@ class DownloadsActivity : BaseActivity() {
     }
 
     private fun openTask(task: DownloadTask) {
-        val uri = resolveTaskUri(task)
-        if (uri == null) {
+        if (!DownloadPlayback.open(this, task)) {
             AppToast.show(this, "找不到文件，可能已被删除")
-            return
         }
-        startActivity(
-            Intent(this, LocalVideoPlayerActivity::class.java)
-                .setData(uri)
-                .putExtra(LocalVideoPlayerActivity.EXTRA_URI, uri.toString())
-                .putExtra(LocalVideoPlayerActivity.EXTRA_TITLE, task.title),
-        )
-    }
-
-    private fun resolveTaskUri(task: DownloadTask): Uri? {
-        task.savedUri?.takeIf { it.isNotBlank() }?.let { return Uri.parse(it) }
-        val path = task.savedPath?.takeIf { it.isNotBlank() } ?: return null
-        val file = File(path)
-        if (!file.exists()) return null
-        return runCatching {
-            // 旧记录只有外部文件路径时，先复制到应用缓存，
-            // 避免 Android 10+ 外部存储权限导致 ExoPlayer 无权读取。
-            val dir = File(cacheDir, "offline_playback").apply { mkdirs() }
-            val safeName = file.name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val cached = File(dir, safeName)
-            if (!cached.exists() || cached.length() != file.length()) {
-                file.copyTo(cached, overwrite = true)
-            }
-            FileProvider.getUriForFile(this, "$packageName.fileprovider", cached)
-        }.getOrNull()
     }
 
     private fun showTaskActions(task: DownloadTask) {
