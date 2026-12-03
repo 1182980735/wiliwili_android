@@ -263,7 +263,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 )
             }
         binding.recyclerDynamic.setHasFixedSize(true)
-        binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), spanCountForWidth())
+        binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpanForTab())
         binding.recyclerDynamic.adapter = articleAdapter
         binding.recyclerDynamic.itemAnimator = null
         dynamicGridController?.release()
@@ -1213,6 +1213,14 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    /** 各 Tab 的列数：图文动态单列大卡、视频按宽度分列、直播固定 3 列。 */
+    private fun desiredSpanForTab(): Int =
+        when (currentContentTab) {
+            1 -> spanCountForWidth()
+            3 -> 3
+            else -> 1
+        }
+
     private fun spanCountForWidth(): Int {
         val prefs = BiliClient.prefs
         val dm = resources.displayMetrics
@@ -1274,7 +1282,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     override fun onResume() {
         super.onResume()
         (_binding?.recyclerDynamic?.layoutManager as? GridLayoutManager)?.let { lm ->
-            val desired = spanCountForWidth()
+            val desired = desiredSpanForTab()
             if (lm.spanCount != desired) lm.spanCount = desired
         }
         if (loggedIn && hasLoadedFollowingsOnce) refreshFollowingOrder()
@@ -1353,8 +1361,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         b.recyclerDynamic.postIfAlive(isAlive = { _binding === b && isResumed }) {
             if (token != contentTabSwitchToken) return@postIfAlive
             parkFocusForDataSetReset(followingListController, dynamicGridController)
-            // 直播 Tab 固定一行 3 个卡片；其余 Tab 按宽度分列。
-            val desiredSpan = if (safeIndex == 3) 3 else spanCountForWidth()
+            val desiredSpan = desiredSpanForTab()
             val lm = b.recyclerDynamic.layoutManager as? GridLayoutManager
             if (lm == null) {
                 b.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpan)

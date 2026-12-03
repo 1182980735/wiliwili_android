@@ -3016,6 +3016,18 @@ object BiliApi {
         val aid: Long? = null,
         val commentOid: Long? = null,
         val commentType: Int? = null,
+        /** 图文动态的多图列表（官方九宫格渲染用），视频类为空。 */
+        val imageUrls: List<String> = emptyList(),
+        /** 转发数，官方卡片底部展示。 */
+        val forwardCount: Long? = null,
+        /** 是否为转发动态（官方会在正文前加「转发」标识）。 */
+        val isForward: Boolean = false,
+        /** 转发动态的原作者昵称。 */
+        val forwardAuthor: String? = null,
+        /** 转发动态的原正文。 */
+        val forwardText: String? = null,
+        /** 转发动态的原配图。 */
+        val forwardImages: List<String> = emptyList(),
     )
 
     data class DynamicArticlePage(
@@ -3089,6 +3101,7 @@ object BiliApi {
             aid = aid,
             commentOid = aid,
             commentType = 1,
+            imageUrls = listOfNotNull(coverUrl.takeIf { it.isNotBlank() }),
         )
     }
 
@@ -3860,6 +3873,30 @@ object BiliApi {
                     ?: article.optJSONArray("covers")?.optString(0, "")?.trim()?.takeIf { it.isNotBlank() }
                     ?: archive.optString("cover", "").trim().takeIf { it.isNotBlank() }
             val safeCover = cover?.takeIf { it.isNotBlank() && it.lowercase() != "null" }
+            // 多图：官方图文动态按张数铺九宫格，这里收集全部图片地址。
+            val imageUrls =
+                buildList {
+                    dynDraw.optJSONArray("items")?.let { arr ->
+                        for (k in 0 until arr.length()) {
+                            arr.optJSONObject(k)?.optString("src", "")?.trim()?.takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                    opus.optJSONArray("pics")?.let { arr ->
+                        for (k in 0 until arr.length()) {
+                            arr.optJSONObject(k)?.optString("url", "")?.trim()?.takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                    draw.optJSONArray("items")?.let { arr ->
+                        for (k in 0 until arr.length()) {
+                            arr.optJSONObject(k)?.optString("src", "")?.trim()?.takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                    article.optJSONArray("covers")?.let { arr ->
+                        for (k in 0 until arr.length()) {
+                            arr.optString(k, "").trim().takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                }.distinct()
             if (safeSummary == null && safeCover == null && rawTitle == "动态") {
                 // 没有正文、没有封面、标题也只能落到兜底值时，产出的是一张不可读的空卡片，
                 // 直接跳过而不是塞进列表（常见于 DYNAMIC_TYPE_AV / DYNAMIC_TYPE_LIVE_RCMD 的残缺条目）。
@@ -3868,6 +3905,8 @@ object BiliApi {
             }
             val stat = dynamicModule(modulesRaw, "module_stat") ?: JSONObject()
             val user = author.optJSONObject("user") ?: JSONObject()
+            // 转发动态：原内容在 orig 里，官方会以引用块展示，否则卡片只剩转发者昵称。
+            val forwardDetail = parseDynamicForward(item.optJSONObject("orig") ?: dynamic.optJSONObject("orig"))
             out.add(
                 DynamicArticleCard(
                     id = id,
@@ -3892,6 +3931,12 @@ object BiliApi {
                             ?: dynArchive.optLong("avid", 0L).takeIf { it > 0L },
                     commentOid = commentOid,
                     commentType = commentType,
+                    imageUrls = imageUrls,
+                    forwardCount = stat.optJSONObject("forward")?.optLong("count", 0L)?.takeIf { it > 0L },
+                    isForward = item.optString("type") == "DYNAMIC_TYPE_FORWARD",
+                    forwardAuthor = forwardDetail?.authorName,
+                    forwardText = forwardDetail?.text ?: forwardDetail?.title,
+                    forwardImages = forwardDetail?.imageUrls.orEmpty(),
                 ),
             )
         }

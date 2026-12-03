@@ -3,6 +3,9 @@ package blbl.cat3399.feature.dynamic
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.core.api.BiliApi.DynamicArticleCard
 import blbl.cat3399.core.image.ImageLoader
@@ -10,10 +13,19 @@ import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemDynamicArticleBinding
 
+/**
+ * 图文动态卡片适配器。
+ *
+ * 按官方客户端样式渲染：头像 + 昵称 + 时间、正文（超长折叠为「展开全部」）、多图横排、
+ * 底部转发 / 评论 / 点赞。视频与直播动态走各自的卡片适配器，不经过这里。
+ */
 internal class DynamicArticleAdapter(
     private val onClick: (DynamicArticleCard) -> Unit,
 ) : RecyclerView.Adapter<DynamicArticleAdapter.Vh>() {
     private val items = ArrayList<DynamicArticleCard>()
+
+    /** 已展开正文的动态 id，列表复用时保持展开状态。 */
+    private val expandedIds = HashSet<Long>()
 
     init {
         setHasStableIds(true)
@@ -47,35 +59,108 @@ internal class DynamicArticleAdapter(
     }
 
     override fun onBindViewHolder(holder: Vh, position: Int) {
-        holder.bind(items[position], onClick)
+        val item = items[position]
+        holder.bind(
+            item = item,
+            expanded = expandedIds.contains(item.id),
+            onClick = onClick,
+            onToggleExpand = {
+                if (expandedIds.contains(item.id)) expandedIds.remove(item.id) else expandedIds.add(item.id)
+                notifyItemChanged(holder.bindingAdapterPosition.takeIf { it >= 0 } ?: position)
+            },
+        )
     }
 
     override fun getItemCount(): Int = items.size
 
-    class Vh(private val binding: ItemDynamicArticleBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(item: DynamicArticleCard, onClick: (DynamicArticleCard) -> Unit) {
-            binding.tvArticleTitle.text = item.title
-            binding.tvArticleSummary.visibility = if (item.summary.isNullOrBlank()) View.GONE else View.VISIBLE
-            binding.tvArticleSummary.text = item.summary.orEmpty()
-            val date = item.publishTime?.let { Format.pubDateText(it) }.orEmpty()
-            val stats =
+    class Vh(
+        private val binding: ItemDynamicArticleBinding,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        fun bind(
+            item: DynamicArticleCard,
+            expanded: Boolean,
+            onClick: (DynamicArticleCard) -> Unit,
+            onToggleExpand: () -> Unit,
+        ) {
+            binding.tvAuthorName.text = item.authorName.ifBlank { "未知用户" }
+            binding.tvPublishTime.text =
                 buildList {
-                    item.likeCount?.let { add("${Format.count(it)}赞") }
-                    item.commentCount?.let { add("${Format.count(it)}评论") }
+                    item.publishTime?.let { Format.pubDateText(it) }?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    if (item.isForward) add("转发")
                 }.joinToString(" · ")
-            binding.tvArticleMeta.text =
-                listOfNotNull(item.authorName.takeIf { it.isNotBlank() }, date.takeIf { it.isNotBlank() }, stats.takeIf { it.isNotBlank() })
-                    .joinToString(" · ")
-            val hasCover = item.coverUrl.isNullOrBlank().not()
-            binding.tvArticleCoverFallback.visibility = if (hasCover) View.GONE else View.VISIBLE
-            binding.tvArticleCoverFallback.text =
-                item.summary?.takeIf { it.isNotBlank() } ?: item.title
-            if (hasCover) {
-                ImageLoader.loadInto(binding.ivArticleCover, ImageUrl.cover(item.coverUrl.orEmpty()))
-            } else {
-                binding.ivArticleCover.setImageDrawable(null)
+            ImageLoader.loadInto(binding.ivAuthorFace, ImageUrl.avatar(item.authorFace))
+
+            // 正文：标题与摘要合并展示，超过阈值时折叠并提供「展开全部」。
+            val body =
+                buildString {
+                    val title = item.title.takeIf { it.isNotBlank() && it != "动态" }
+                    if (title != null) append(title)
+                    val summary = item.summary.orEmpty()
+                    if (summary.isNotBlank() && title?.contains(summary) != true) {
+                        if (isNotEmpty()) append("\n\n")
+                        append(summary)
+                    }
+                }
+            // 正文为空（纯转发 / 无文字动态）时不展示占位符，避免出现孤零零的「动态」二字。
+            binding.tvArticleText.isVisible = body.isNotBlank()
+            binding.tvArticleText.text = body
+            val collapsible = body.length > COLLAPSE_CHARS
+            binding.tvArticleText.maxLines = if (expanded || !collapsible) Int.MAX_VALUE else COLLAPSE_LINES
+            binding.btnExpandText.isVisible = collapsible
+            binding.btnExpandText.text = if (expanded) "收起" else "展开全部"
+            binding.btnExpandText.setOnClickListener { onToggleExpand() }
+
+            val hasForward = !item.forwardText.isNullOrBlank() || !item.forwardAuthor.isNullOrBlank()
+            binding.llForward.isVisible = hasForward
+            if (hasForward) {
+                binding.tvForwardAuthor.text = item.forwardAuthor?.let { "@$it" }.orEmpty()
+                binding.tvForwardText.text = item.forwardText.orEmpty()
+                binding.tvForwardText.isVisible = !item.forwardText.isNullOrBlank()
             }
-            binding.root.setOnClickListener { onClick(item) }
+
+            bindImages(item)
+
+            binding.btnDynamicForward.text =
+                item.forwardCount?.let { "转发 ${Format.count(it)}" } ?: "转发"
+            binding.btnDynamicComment.text =
+                item.commentCount?.let { "评论 ${Format.count(it)}" } ?: "评论"
+            binding.btnDynamicLike.text =
+                item.likeCount?.let { "点赞 ${Format.count(it)}" } ?: "点赞"
+
+            val openDetail = View.OnClickListener { onClick(item) }
+            binding.root.setOnClickListener(openDetail)
+            binding.btnDynamicComment.setOnClickListener(openDetail)
+            binding.btnExpandText.setOnFocusChangeListener(null)
         }
+
+        /** 多图横排：最多展示 3 张，超出部分忽略（点卡片进详情可看全部）。 */
+        private fun bindImages(item: DynamicArticleCard) {
+            val container = binding.llImages
+            container.removeAllViews()
+            val urls = item.imageUrls.take(MAX_IMAGES)
+            container.isVisible = urls.isNotEmpty()
+            if (urls.isEmpty()) return
+            val context = container.context
+            val gap = (6 * context.resources.displayMetrics.density).toInt()
+            val height = (108 * context.resources.displayMetrics.density).toInt()
+            urls.forEachIndexed { index, url ->
+                val iv =
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, height, 1f).apply {
+                                if (index > 0) marginStart = gap
+                            }
+                    }
+                ImageLoader.loadInto(iv, ImageUrl.cover(url))
+                container.addView(iv)
+            }
+        }
+    }
+
+    private companion object {
+        const val COLLAPSE_LINES = 6
+        const val COLLAPSE_CHARS = 120
+        const val MAX_IMAGES = 3
     }
 }
