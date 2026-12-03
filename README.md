@@ -193,6 +193,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - [x] 纯黑主题下去掉卡片/弹窗/按钮/评论/焦点框描边
 - [x] 经典主题侧栏与底栏改用主题背景色，消息面板改为不透明
 - [x] 消息会话内视频卡片高度放大到 1.5 倍
+- [x] 修复转发动态的原配图不渲染（引用块新增图片行，弹窗改用缩放图）
 
 来源与使用边界见 [SOURCE_RECORD.md](SOURCE_RECORD.md)。
 
