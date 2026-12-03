@@ -302,8 +302,10 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         )
                     paint.alpha = 70
                     val thickness = (1 * density).toInt().coerceAtLeast(1)
+                    val lm = parent.layoutManager as? androidx.recyclerview.widget.GridLayoutManager
                     for (i in 0 until parent.childCount) {
                         val child = parent.getChildAt(i) ?: continue
+                        // 横向分隔线
                         c.drawRect(
                             child.left.toFloat() + 16 * density,
                             (child.bottom - thickness).toFloat(),
@@ -311,6 +313,18 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                             child.bottom.toFloat(),
                             paint,
                         )
+                        // 列间竖线：最后一列不画
+                        val position = parent.getChildAdapterPosition(child)
+                        val isLastColumn = lm != null && position % lm.spanCount == lm.spanCount - 1
+                        if (lm != null && lm.spanCount > 1 && !isLastColumn) {
+                            c.drawRect(
+                                (child.right - thickness).toFloat(),
+                                child.top.toFloat() + 16 * density,
+                                child.right.toFloat(),
+                                child.bottom.toFloat() - 16 * density,
+                                paint,
+                            )
+                        }
                     }
                 }
             },
