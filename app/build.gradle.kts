@@ -38,8 +38,8 @@ android {
         applicationId = "com.anhuihl.wiliwili.android"
         minSdk = 21
         targetSdk = 36
-        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 47
-        versionName = project.findProperty("versionName") as String? ?: "0.47"
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 48
+        versionName = project.findProperty("versionName") as String? ?: "0.48"
         buildConfigField("String", "GITEE_LOG_TOKEN", buildConfigString(giteeLogToken))
 
         vectorDrawables {
