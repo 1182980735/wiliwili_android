@@ -3070,6 +3070,28 @@ object BiliApi {
         val rawItemCount: Int,
     )
 
+    /** 把视频投稿类动态映射成动态卡片，供空间页动态流统一展示。 */
+    private fun VideoCard.toDynamicArticleCard(): DynamicArticleCard? {
+        if (bvid.isBlank()) return null
+        return DynamicArticleCard(
+            id = aid ?: bvid.hashCode().toLong(),
+            title = title,
+            summary = null,
+            coverUrl = coverUrl.takeIf { it.isNotBlank() },
+            authorName = ownerName,
+            authorFace = ownerFace,
+            authorMid = ownerMid,
+            publishTime = pubDate,
+            likeCount = null,
+            commentCount = null,
+            jumpUrl = "https://www.bilibili.com/video/$bvid",
+            bvid = bvid,
+            aid = aid,
+            commentOid = aid,
+            commentType = 1,
+        )
+    }
+
     private fun parseBvidFromJumpUrl(jumpUrl: String?): String? {
         if (jumpUrl.isNullOrBlank()) return null
         return BV_REGEX.find(jumpUrl)?.value
@@ -3936,8 +3958,16 @@ object BiliApi {
         if (!offset.isNullOrBlank()) params["offset"] = offset
         val url = BiliClient.withQuery("https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space", params)
         val json = BiliClient.getJson(url)
+        // 之前不校验 code：接口返回风控/参数错误时 data 为空，页面会静默显示空白且不打日志。
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            val msg = json.optString("message", json.optString("msg", ""))
+            AppLog.w(TAG, "dynamicSpace code=$code msg=$msg mid=$hostMid")
+            throw BiliApiException(apiCode = code, apiMessage = msg)
+        }
         val data = json.optJSONObject("data") ?: JSONObject()
         val items = data.optJSONArray("items") ?: JSONArray()
+        AppLog.d(TAG, "dynamicSpace mid=$hostMid items=${items.length()}")
         val hasMore = data.optBoolean("has_more", false)
         return withContext(Dispatchers.Default) {
             val cards = parseDynamicVideoCards(items)
@@ -4018,13 +4048,20 @@ object BiliApi {
         var pages = 0
         while (pages < maxPages.coerceAtLeast(1)) {
             val page = dynamicSpaceVideoPage(hostMid = safeMid, offset = currentOffset)
+            // 这里原本只取 page.articles：视频投稿类动态被整体丢弃，
+            // 导致只发视频的 UP 在「个人空间 → 动态」永远显示空白。
+            items.addAll(page.cards.mapNotNull { it.toDynamicArticleCard() })
             items.addAll(page.articles)
             nextOffset = page.nextOffset
             currentOffset = nextOffset
             pages++
             if (!page.hasMore || nextOffset == null) break
         }
-        return DynamicArticlePage(items = items, nextOffset = nextOffset)
+        // 两类动态合流后按发布时间倒序，保持与 B 站动态流一致的顺序。
+        return DynamicArticlePage(
+            items = items.sortedByDescending { it.publishTime ?: 0L },
+            nextOffset = nextOffset,
+        )
     }
 
     suspend fun spaceArcSearchPage(
