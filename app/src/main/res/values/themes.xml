@@ -20,6 +20,8 @@
     </style>
 
     <style name="Theme.Blbl.Base" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- 评论卡片描边：各主题默认沿用浅灰细边，纯黑主题下置为透明 -->
+        <item name="blblCommentCardStroke">@color/blbl_comment_card_stroke</item>
         <!-- Accent (overridden by preset overlay). -->
         <item name="blblAccent">@color/blbl_purple</item>
         <item name="blblAccentContainer">@color/blbl_accent_violet_container</item>
@@ -183,6 +185,7 @@
 
     <!-- 纯黑主题：近黑背景 + bilibili 粉，配色对齐桌面端黑色皮肤 -->
     <style name="Theme.Blbl.Base.Black" parent="Theme.Blbl.Base.Dark">
+        <item name="blblCommentCardStroke">@android:color/transparent</item>
         <item name="colorPrimary">@color/blbl_bg_black</item>
         <item name="colorPrimaryVariant">@color/blbl_surface_black</item>
         <item name="colorOnPrimary">@color/blbl_text_black</item>
@@ -202,8 +205,8 @@
         <item name="android:windowBackground">@color/blbl_bg_black</item>
         <item name="android:textColorPrimary">@color/blbl_text_black</item>
         <item name="android:textColorSecondary">@color/blbl_text_secondary_black</item>
-        <item name="blblFocusBgRound">@drawable/blbl_focus_bg_round_white</item>
-        <item name="blblFocusListSelectorRound">@drawable/blbl_focus_list_selector_round_white</item>
+        <item name="blblFocusBgRound">@drawable/blbl_focus_bg_round_black</item>
+        <item name="blblFocusListSelectorRound">@drawable/blbl_focus_list_selector_round_black</item>
         <!-- 纯黑主题下取消所有描边：卡片/弹窗/按钮靠背景色区分层次，描边显得脏 -->
         <item name="blblAccentWeak">@android:color/transparent</item>
         <item name="blblAccentPressed">@color/blbl_accent_black_pressed</item>

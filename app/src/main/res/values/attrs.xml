@@ -13,6 +13,7 @@
     <attr name="blblPageBackdrop" format="reference|color" />
     <attr name="blblContentBackground" format="reference|color" />
     <attr name="blblDialogSurface" format="color" />
+    <attr name="blblCommentCardStroke" format="reference|color" />
     <attr name="blblOnPageBackdrop" format="color" />
     <attr name="blblOnPageBackdropSecondary" format="color" />
     <attr name="blblAccent" format="color" />

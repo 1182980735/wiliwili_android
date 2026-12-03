@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 纯黑主题的列表焦点背景：只用半透明填充表达焦点，不画描边 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="12dp"
+    android:insetTop="6dp"
+    android:insetRight="12dp"
+    android:insetBottom="6dp">
+
+    <selector>
+        <item android:state_pressed="true">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/blbl_focus_fill_black_pressed" />
+                <corners android:radius="10dp" />
+            </shape>
+        </item>
+        <item android:state_focused="true">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/blbl_focus_fill_black" />
+                <corners android:radius="10dp" />
+            </shape>
+        </item>
+        <item android:state_selected="true">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/blbl_focus_fill_black" />
+                <corners android:radius="10dp" />
+            </shape>
+        </item>
+        <item android:state_activated="true">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/blbl_focus_fill_black" />
+                <corners android:radius="10dp" />
+            </shape>
+        </item>
+        <item>
+            <shape android:shape="rectangle">
+                <solid android:color="@android:color/transparent" />
+                <corners android:radius="10dp" />
+            </shape>
+        </item>
+    </selector>
+</inset>

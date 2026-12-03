@@ -69,6 +69,9 @@
     <color name="blbl_accent_black_container">#33FB7299</color>
     <color name="blbl_accent_black_weak">#26FB7299</color>
     <color name="blbl_accent_black_pressed">#59FB7299</color>
+    <!-- 纯黑主题焦点态：半透明填充代替描边 -->
+    <color name="blbl_focus_fill_black">#26FFFFFF</color>
+    <color name="blbl_focus_fill_black_pressed">#3DFFFFFF</color>
     <color name="blbl_focus_stroke_black">#FFFFFFFF</color>
     <color name="blbl_focus_stroke_focus_only_black">#66FFFFFF</color>
 
