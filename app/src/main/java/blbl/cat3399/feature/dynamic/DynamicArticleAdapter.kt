@@ -1,5 +1,6 @@
 package blbl.cat3399.feature.dynamic
 
+import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +14,7 @@ import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemDynamicArticleBinding
 import blbl.cat3399.databinding.ItemDynamicVideoThumbBinding
+import blbl.cat3399.feature.following.UpDetailActivity
 
 /**
  * 图文动态卡片适配器。
@@ -90,6 +92,24 @@ internal class DynamicArticleAdapter(
                     if (item.isForward) add("转发")
                 }.joinToString(" · ")
             ImageLoader.loadInto(binding.ivAuthorFace, ImageUrl.avatar(item.authorFace))
+            // 点头像进 UP 个人空间；头像单独可聚焦，避免被整卡点击吞掉。
+            val authorMid = item.authorMid
+            if (authorMid != null && authorMid > 0L) {
+                binding.ivAuthorFace.isClickable = true
+                binding.ivAuthorFace.isFocusable = true
+                binding.ivAuthorFace.setOnClickListener {
+                    blbl.cat3399.core.log.AppLog.d("DynFace", "avatar clicked mid=$authorMid")
+                    it.context.startActivity(
+                        Intent(it.context, UpDetailActivity::class.java)
+                            .putExtra(UpDetailActivity.EXTRA_MID, authorMid)
+                            .putExtra(UpDetailActivity.EXTRA_NAME, item.authorName),
+                    )
+                }
+            } else {
+                binding.ivAuthorFace.setOnClickListener(null)
+                binding.ivAuthorFace.isClickable = false
+                binding.ivAuthorFace.isFocusable = false
+            }
 
             // 正文：标题与摘要合并展示，超过阈值时折叠并提供「展开全部」。
             val body =
