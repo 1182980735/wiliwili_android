@@ -1353,8 +1353,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         b.recyclerDynamic.postIfAlive(isAlive = { _binding === b && isResumed }) {
             if (token != contentTabSwitchToken) return@postIfAlive
             parkFocusForDataSetReset(followingListController, dynamicGridController)
-            // 直播间卡片是横向大卡，单列展示；其余 Tab 按宽度分列。
-            val desiredSpan = if (safeIndex == 3) 1 else spanCountForWidth()
+            // 直播 Tab 固定一行 3 个卡片；其余 Tab 按宽度分列。
+            val desiredSpan = if (safeIndex == 3) 3 else spanCountForWidth()
             val lm = b.recyclerDynamic.layoutManager as? GridLayoutManager
             if (lm == null) {
                 b.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpan)
