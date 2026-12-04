@@ -37,7 +37,31 @@ open class BaseActivity : AppCompatActivity() {
      * 鼠标右键等价于返回：车机 / 桌面模拟器接鼠标时不必再去够返回按钮。
      * 右键可能以 ACTION_BUTTON_PRESS 或 ACTION_DOWN 上报，两种都处理。
      */
+    /**
+     * 部分环境把鼠标按键派发到 touch 通道，这里一并拦一层。
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (handleSecondaryButton(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun handleSecondaryButton(ev: android.view.MotionEvent): Boolean {
+        val action = ev.action and android.view.MotionEvent.ACTION_MASK
+        val isSecondary = ev.buttonState and android.view.MotionEvent.BUTTON_SECONDARY != 0
+        if (ev.buttonState != 0) {
+            AppLog.d("MouseBtn", "touch action=$action buttonState=${ev.buttonState} src=${ev.source}")
+        }
+        if (isSecondary &&
+            (action == android.view.MotionEvent.ACTION_BUTTON_PRESS || action == android.view.MotionEvent.ACTION_DOWN)
+        ) {
+            onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        return false
+    }
+
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        if (handleSecondaryButton(ev)) return true
         val action = ev.action and android.view.MotionEvent.ACTION_MASK
         val hasButton = ev.buttonState != 0
         if (hasButton) {
