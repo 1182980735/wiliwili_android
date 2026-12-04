@@ -33,6 +33,21 @@ open class BaseActivity : AppCompatActivity() {
         createdUiScaleFactor = UiScale.factor(this)
     }
 
+    /**
+     * 鼠标右键等价于返回：车机 / 桌面模拟器接鼠标时不必再去够返回按钮。
+     * 右键在 Android 上表现为 ACTION_BUTTON_PRESS + BUTTON_SECONDARY。
+     */
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.action == android.view.MotionEvent.ACTION_BUTTON_PRESS) {
+            val button = ev.buttonState
+            if (button and android.view.MotionEvent.BUTTON_SECONDARY != 0) {
+                onBackPressedDispatcher.onBackPressed()
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             if (event.keyCode == KeyEvent.KEYCODE_BUTTON_A) {
