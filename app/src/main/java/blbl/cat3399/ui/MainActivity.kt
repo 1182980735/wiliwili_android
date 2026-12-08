@@ -878,7 +878,8 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
         }
     }
 
-    private fun switchRoot(navId: Int, clearBackStack: Boolean): Boolean {
+    /** 供其它页面跳转根导航使用（例如动态页「更多」跳到首页直播栏）。 */
+    fun switchRoot(navId: Int, clearBackStack: Boolean): Boolean {
         if (!isValidRootNavId(navId)) return false
 
         AppLog.d("MainActivity", "switchRoot navId=$navId clearBackStack=$clearBackStack t=${SystemClock.uptimeMillis()}")
@@ -918,6 +919,10 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
         tx.commitAllowingStateLoss()
 
         currentRootNavId = navId
+        // 从其它页面跳转进来时，同步侧栏高亮
+        if (this::navAdapter.isInitialized) {
+            navAdapter.select(navId, trigger = false)
+        }
         binding.root.post { updateFooterControls() }
         return true
     }

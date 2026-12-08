@@ -23,6 +23,8 @@
     <dimen name="wiliwili_dynamic_panel_width">280dp</dimen>
     <dimen name="wiliwili_dynamic_panel_margin">12dp</dimen>
     <dimen name="wiliwili_dynamic_panel_padding">6dp</dimen>
+    <!-- 全部动态页右侧「关注直播」栏宽度 -->
+    <dimen name="wiliwili_dynamic_live_width">260dp</dimen>
     <dimen name="wiliwili_dynamic_header_height">52dp</dimen>
     <dimen name="wiliwili_dynamic_header_padding_h">14dp</dimen>
     <dimen name="wiliwili_dynamic_tab_height">56dp</dimen>

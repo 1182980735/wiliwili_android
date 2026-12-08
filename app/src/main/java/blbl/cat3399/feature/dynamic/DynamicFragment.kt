@@ -108,6 +108,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     private lateinit var videoAdapter: VideoCardAdapter
     private lateinit var articleAdapter: DynamicArticleAdapter
     private lateinit var liveAdapter: LiveRoomAdapter
+    private lateinit var sideLiveAdapter: LiveFollowRowAdapter
     private var livePage: Int = 1
     private var liveHasMore: Boolean = true
     private var liveLoading: Boolean = false
@@ -332,6 +333,29 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 }
             },
         )
+        // 右侧「关注直播」栏：单列列表，与中间动态流并行展示
+        binding.recyclerLiveSide.layoutManager =
+            androidx.recyclerview.widget.LinearLayoutManager(requireContext())
+        sideLiveAdapter =
+            LiveFollowRowAdapter { room ->
+                startActivity(
+                    Intent(requireContext(), LivePlayerActivity::class.java)
+                        .putExtra(LivePlayerActivity.EXTRA_ROOM_ID, room.roomId)
+                        .putExtra(LivePlayerActivity.EXTRA_TITLE, room.title)
+                        .putExtra(LivePlayerActivity.EXTRA_UNAME, room.uname),
+                )
+            }
+        binding.recyclerLiveSide.adapter = sideLiveAdapter
+        binding.recyclerLiveSide.itemAnimator = null
+        binding.recyclerLiveSide.addOnScrollListener(
+            object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                    val lm = recyclerView.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
+                    if (lm.findLastVisibleItemPosition() >= liveAdapter.itemCount - 2) loadMoreLive()
+                }
+            },
+        )
+
         binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), desiredSpanForTab())
         binding.recyclerDynamic.adapter = articleAdapter
         binding.recyclerDynamic.itemAnimator = null
@@ -388,7 +412,6 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                     val total =
                         when (currentContentTab) {
                             1 -> videoAdapter.itemCount
-                            3 -> liveAdapter.itemCount
                             else -> articleAdapter.itemCount
                         }
                     if (total <= 0) return
@@ -396,13 +419,19 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                     if (total - lastVisible - 1 <= 8) {
                         when (currentContentTab) {
                             1 -> loadMoreFeed()
-                            3 -> loadMoreLive()
                             else -> loadMoreArticles()
                         }
                     }
                 }
             },
         )
+
+        // 「更多 ›」跳到首页的直播栏
+        binding.tvLiveMore.setOnClickListener {
+            blbl.cat3399.feature.home.HomeFragment.pendingTabKey = blbl.cat3399.feature.home.HomeTabs.KEY_LIVE
+            (requireActivity() as? blbl.cat3399.ui.MainActivity)
+                ?.switchRoot(blbl.cat3399.ui.SidebarNavAdapter.ID_HOME, clearBackStack = false)
+        }
 
         binding.btnPublishDynamic.setOnClickListener { showPublishDynamicDialog() }
         binding.swipeRefresh.setOnRefreshListener {
@@ -412,6 +441,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         }
         binding.swipeRefresh.isRefreshing = true
         loadAll(resetFeed = true)
+        // 右侧直播栏独立加载，不随中间 Tab 切换
+        resetAndLoadLive()
     }
 
     private var baseFollowings: List<Following> = emptyList()
@@ -657,7 +688,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         liveHasMore = true
         liveLoading = false
         liveRequestToken++
-        if (this::liveAdapter.isInitialized) liveAdapter.submit(emptyList())
+        if (this::sideLiveAdapter.isInitialized) sideLiveAdapter.submit(emptyList())
         _binding?.swipeRefresh?.isRefreshing = true
         loadMoreLive()
     }
@@ -676,7 +707,10 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             try {
                 val result = LiveApi.liveFollowing(page = livePage, pageSize = 10)
                 if (token != liveRequestToken) return@launch
-                if (livePage == 1) liveAdapter.submit(result.items) else liveAdapter.append(result.items)
+                // 该接口会返回关注的全部直播 UP（含未开播），这里只保留正在直播的
+                val liveOnly = result.items.filter { it.isLive }
+                if (livePage == 1) sideLiveAdapter.submit(liveOnly) else sideLiveAdapter.append(liveOnly)
+                _binding?.tvLiveCount?.text = if (sideLiveAdapter.itemCount > 0) "· ${sideLiveAdapter.itemCount}" else ""
                 livePage += 1
                 liveHasMore = result.hasMore
                 _binding?.recyclerDynamic?.post { maybeFocusFirstLiveRoom() }
@@ -692,9 +726,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
 
     private fun maybeFocusFirstLiveRoom() {
         val b = _binding ?: return
-        if (currentContentTab != 3) return
-        if (liveAdapter.itemCount <= 0) return
-        val lm = b.recyclerDynamic.layoutManager as? GridLayoutManager ?: return
+        if (!this::sideLiveAdapter.isInitialized || sideLiveAdapter.itemCount <= 0) return
+        val lm = b.recyclerLiveSide.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
         lm.findViewByPosition(0)?.let { if (!it.hasFocus()) it.requestFocus() }
     }
 
@@ -1286,8 +1319,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     private fun desiredSpanForTab(): Int =
         when (currentContentTab) {
             1 -> spanCountForWidth()
-            3 -> 3
-            else -> 2
+            // 全部 / 其他：官方样式为单列瀑布流；直播已移到右侧独立栏，不再占用 Tab
+            else -> 1
         }
 
     private fun spanCountForWidth(): Int {
@@ -1388,7 +1421,6 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         tabLayout.addTab(tabLayout.newTab().setText("全部"))
         tabLayout.addTab(tabLayout.newTab().setText("视频"))
         tabLayout.addTab(tabLayout.newTab().setText("其他"))
-        tabLayout.addTab(tabLayout.newTab().setText("直播"))
         tabLayout.addOnTabSelectedListener(
             object : TabLayout.OnTabSelectedListener {
                 override fun onTabSelected(tab: TabLayout.Tab) {
@@ -1420,7 +1452,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     }
 
     private fun switchContentTab(index: Int) {
-        val safeIndex = index.coerceIn(0, 5)
+        val safeIndex = index.coerceIn(0, 2)
         if (currentContentTab == safeIndex) return
         currentContentTab = safeIndex
         val b = _binding ?: return
@@ -1441,11 +1473,6 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 1 -> {
                     b.recyclerDynamic.adapter = videoAdapter
                     if (videoAdapter.itemCount <= 0) resetAndLoadFeed()
-                }
-
-                3 -> {
-                    b.recyclerDynamic.adapter = liveAdapter
-                    if (liveAdapter.itemCount <= 0) resetAndLoadLive()
                 }
 
                 else -> {

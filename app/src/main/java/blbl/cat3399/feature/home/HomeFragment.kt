@@ -127,6 +127,15 @@ class HomeFragment : Fragment(), VideoGridTabSwitchFocusHost, BackPressHandler {
     override fun onResume() {
         super.onResume()
         setTabs(HomeTabs.visibleTabs(BiliClient.prefs))
+        // 其它页面可以设置 pendingTabKey 指定落地 Tab（如动态页「更多」跳直播栏）
+        pendingTabKey?.let { key ->
+            pendingTabKey = null
+            _binding?.viewPager?.postIfAlive(isAlive = { _binding != null }) {
+                val b = _binding ?: return@postIfAlive
+                val index = tabs.indexOfFirst { it.key == key }
+                if (index >= 0) b.viewPager.setCurrentItem(index, false)
+            }
+        }
     }
 
     private fun setTabs(nextTabs: List<HomeTabSpec>, force: Boolean = false) {
@@ -232,6 +241,9 @@ class HomeFragment : Fragment(), VideoGridTabSwitchFocusHost, BackPressHandler {
     }
 
     companion object {
+        /** 跨页跳转时指定首页要选中的 Tab（HomeTabs.KEY_*），消费后清空。 */
+        var pendingTabKey: String? = null
+
         fun newInstance() = HomeFragment()
     }
 }

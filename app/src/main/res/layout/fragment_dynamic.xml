@@ -52,7 +52,7 @@
         app:strokeColor="?attr/blblFocusStrokeFocusOnlyColor"
         app:strokeWidth="@dimen/wiliwili_page_stroke"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/card_live"
         app:layout_constraintStart_toEndOf="@id/card_following"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -125,6 +125,87 @@
                     android:focusable="true"
                     android:padding="@dimen/wiliwili_dynamic_grid_padding" />
             </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- 右侧「关注直播」栏：单列展示当前正在直播的 UP -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_live"
+        android:layout_width="@dimen/wiliwili_dynamic_live_width"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/wiliwili_dynamic_panel_margin"
+        android:layout_marginEnd="@dimen/wiliwili_dynamic_panel_margin"
+        android:layout_marginBottom="@dimen/wiliwili_dynamic_panel_margin"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardCornerRadius="@dimen/wiliwili_page_radius_panel"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/blblFocusStrokeFocusOnlyColor"
+        app:strokeWidth="@dimen/wiliwili_page_stroke"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="关注直播"
+                    android:textColor="?attr/blblOnPageBackdrop"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- 数量紧跟标题，右侧用 Space 撑开 -->
+                <TextView
+                    android:id="@+id/tv_live_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:textColor="?attr/blblOnPageBackdropSecondary"
+                    android:textSize="12sp" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/tv_live_more"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:background="?attr/blblFocusBgRound"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:text="更多 ›"
+                    android:textColor="?attr/blblOnPageBackdropSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recycler_live_side"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:descendantFocusability="afterDescendants"
+                android:focusable="true"
+                android:padding="6dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
