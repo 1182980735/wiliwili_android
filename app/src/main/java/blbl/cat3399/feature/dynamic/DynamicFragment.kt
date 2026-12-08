@@ -24,6 +24,7 @@ import android.widget.ProgressBar
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
@@ -433,7 +434,6 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 ?.switchRoot(blbl.cat3399.ui.SidebarNavAdapter.ID_HOME, clearBackStack = false)
         }
 
-        binding.btnPublishDynamic.setOnClickListener { showPublishDynamicDialog() }
         binding.swipeRefresh.setOnRefreshListener {
             pendingFocusFirstFeedCardAfterRefresh = true
             parkFocusForDataSetReset(followingListController, dynamicGridController)
@@ -1319,7 +1319,9 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     private fun desiredSpanForTab(): Int =
         when (currentContentTab) {
             1 -> spanCountForWidth()
-            // 全部 / 其他：官方样式为单列瀑布流；直播已移到右侧独立栏，不再占用 Tab
+            // 其他：图文卡片两列
+            2 -> 2
+            // 全部：官方样式为单列瀑布流
             else -> 1
         }
 
@@ -1469,6 +1471,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             } else if (lm.spanCount != desiredSpan) {
                 lm.spanCount = desiredSpan
             }
+            // 关注直播栏只在「全部」Tab 展示，其余 Tab 让中间区域占满整宽
+            updateLivePanelVisibility(show = safeIndex == 0)
             when (safeIndex) {
                 1 -> {
                     b.recyclerDynamic.adapter = videoAdapter
@@ -1485,6 +1489,24 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 focusDynamicTab()
             }
         }
+    }
+
+    /**
+     * 右侧「关注直播」栏只在「全部」Tab 显示。
+     * 隐藏时把 card_feed 的 end 约束从 card_live 改回父容器，避免留出空白。
+     */
+    private fun updateLivePanelVisibility(show: Boolean) {
+        val b = _binding ?: return
+        b.cardLive.isVisible = show
+        val lp = b.cardFeed.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+        if (show) {
+            lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+            lp.endToStart = R.id.card_live
+        } else {
+            lp.endToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+            lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        }
+        b.cardFeed.layoutParams = lp
     }
 
     private fun articleFeedMode(): BiliApi.DynamicArticleFeedMode =

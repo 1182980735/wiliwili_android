@@ -88,20 +88,6 @@
                     app:tabTextAppearance="@style/TextAppearance.Blbl.Tab"
                     app:tabTextColor="?attr/blblOnPageBackdropSecondary" />
 
-                <TextView
-                    android:id="@+id/btn_publish_dynamic"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="4dp"
-                    android:background="@android:color/transparent"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="4dp"
-                    android:stateListAnimator="@animator/blbl_focus_scale"
-                    android:text="发布"
-                    android:textAppearance="@style/TextAppearance.Blbl.Tab"
-                    android:textColor="?attr/blblOnPageBackdropSecondary" />
             </LinearLayout>
 
             <View
