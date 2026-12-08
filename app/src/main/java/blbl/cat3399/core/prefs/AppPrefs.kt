@@ -264,6 +264,16 @@ class AppPrefs(context: Context) {
         get() = prefs.getFloat(KEY_DANMAKU_TEXT_SIZE_SP, 18f)
         set(value) = prefs.edit().putFloat(KEY_DANMAKU_TEXT_SIZE_SP, value).apply()
 
+    /** 直播弹幕字号（与点播独立，直播播放器设置面板可调）。 */
+    var liveDanmakuTextSizeSp: Float
+        get() = prefs.getFloat(KEY_LIVE_DANMAKU_TEXT_SIZE_SP, 18f)
+        set(value) = prefs.edit().putFloat(KEY_LIVE_DANMAKU_TEXT_SIZE_SP, value.coerceIn(10f, 40f)).apply()
+
+    /** 直播弹幕透明度（与点播独立）。 */
+    var liveDanmakuOpacity: Float
+        get() = prefs.getFloat(KEY_LIVE_DANMAKU_OPACITY, 1.0f)
+        set(value) = prefs.edit().putFloat(KEY_LIVE_DANMAKU_OPACITY, value.coerceIn(0.1f, 1.0f)).apply()
+
     var danmakuLaneDensity: String
         get() {
             val raw = prefs.getString(KEY_DANMAKU_LANE_DENSITY, DANMAKU_LANE_DENSITY_STANDARD) ?: DANMAKU_LANE_DENSITY_STANDARD
@@ -1148,6 +1158,8 @@ class AppPrefs(context: Context) {
         private const val KEY_DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
         private const val KEY_DANMAKU_OPACITY = "danmaku_opacity"
         private const val KEY_DANMAKU_TEXT_SIZE_SP = "danmaku_text_size_sp"
+        private const val KEY_LIVE_DANMAKU_TEXT_SIZE_SP = "live_danmaku_text_size_sp"
+        private const val KEY_LIVE_DANMAKU_OPACITY = "live_danmaku_opacity"
         private const val KEY_DANMAKU_LANE_DENSITY = "danmaku_lane_density"
         private const val KEY_DANMAKU_STROKE_WIDTH_PX = "danmaku_stroke_width_px"
         private const val KEY_DANMAKU_FONT_WEIGHT = "danmaku_font_weight"

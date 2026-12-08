@@ -98,6 +98,8 @@ private object LivePlayerSettingKeys {
     const val HIGH_BITRATE = "high_bitrate"
     const val AUDIO_BALANCE = "audio_balance"
     const val PLAYER_ENGINE = "player_engine"
+    const val DANMAKU_SIZE = "danmaku_size"
+    const val DANMAKU_OPACITY = "danmaku_opacity"
     const val DEBUG_INFO = "debug_info"
 }
 
@@ -246,8 +248,9 @@ class LivePlayerActivity : BaseActivity() {
                 highBitrateEnabled = prefs.liveHighBitrateEnabled,
                 danmaku = DanmakuSessionSettings(
                     enabled = prefs.danmakuEnabled,
-                    opacity = prefs.danmakuOpacity,
-                    textSizeSp = prefs.danmakuTextSizeSp,
+                    // 直播弹幕使用独立的字号与透明度，避免与点播互相影响
+                    opacity = prefs.liveDanmakuOpacity,
+                    textSizeSp = prefs.liveDanmakuTextSizeSp,
                     fontWeight = DanmakuFontWeight.fromPrefValue(prefs.danmakuFontWeight),
                     strokeWidthPx = prefs.danmakuStrokeWidthPx,
                     speedLevel = prefs.danmakuSpeed,
@@ -1035,6 +1038,8 @@ class LivePlayerActivity : BaseActivity() {
                     LivePlayerSettingKeys.HIGH_BITRATE -> toggleLiveHighBitrate()
                     LivePlayerSettingKeys.AUDIO_BALANCE -> showAudioBalanceDialog()
                     LivePlayerSettingKeys.PLAYER_ENGINE -> showPlayerEngineDialog()
+                    LivePlayerSettingKeys.DANMAKU_SIZE -> showLiveDanmakuSizeDialog()
+                    LivePlayerSettingKeys.DANMAKU_OPACITY -> showLiveDanmakuOpacityDialog()
                     LivePlayerSettingKeys.DEBUG_INFO -> {
                         session = session.copy(debugEnabled = !session.debugEnabled)
                         updateDebugOverlay()
@@ -1109,6 +1114,50 @@ class LivePlayerActivity : BaseActivity() {
         }
     }
 
+    /** 直播弹幕字号：按档位选择，写回直播专用 prefs 并即时重绘。 */
+    private fun showLiveDanmakuSizeDialog() {
+        val sizes = listOf(12f, 14f, 16f, 18f, 20f, 22f, 24f, 28f, 32f)
+        val labels = sizes.map { "${it.toInt()}sp" }
+        val current = session.danmaku.textSizeSp
+        val checked = sizes.indexOfFirst { kotlin.math.abs(it - current) < 0.5f }.takeIf { it >= 0 } ?: 3
+
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕字号",
+            items = labels,
+            checkedIndex = checked,
+        ) { which, _ ->
+            val picked = sizes.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(textSizeSp = picked))
+            BiliClient.prefs.liveDanmakuTextSizeSp = picked
+            binding.danmakuView.invalidate()
+            refreshSettings()
+            AppToast.show(this, "弹幕字号：${picked.toInt()}sp")
+        }
+    }
+
+    /** 直播弹幕透明度：按档位选择，写回直播专用 prefs 并即时重绘。 */
+    private fun showLiveDanmakuOpacityDialog() {
+        val values = listOf(0.2f, 0.4f, 0.6f, 0.8f, 1.0f)
+        val labels = values.map { "${(it * 100).toInt()}%" }
+        val current = session.danmaku.opacity
+        val checked = values.indexOfFirst { kotlin.math.abs(it - current) < 0.05f }.takeIf { it >= 0 } ?: (values.size - 1)
+
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕透明度",
+            items = labels,
+            checkedIndex = checked,
+        ) { which, _ ->
+            val picked = values.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(opacity = picked))
+            BiliClient.prefs.liveDanmakuOpacity = picked
+            binding.danmakuView.invalidate()
+            refreshSettings()
+            AppToast.show(this, "弹幕透明度：${(picked * 100).toInt()}%")
+        }
+    }
+
     private fun refreshSettings() {
         val prefs = BiliClient.prefs
         val p = lastPlay
@@ -1136,6 +1185,16 @@ class LivePlayerActivity : BaseActivity() {
                 ),
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音频平衡", subtitle = balanceLabel),
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
+                PlayerSettingsAdapter.SettingItem(
+                    key = LivePlayerSettingKeys.DANMAKU_SIZE,
+                    title = "弹幕字号",
+                    subtitle = "${session.danmaku.textSizeSp.toInt()}sp",
+                ),
+                PlayerSettingsAdapter.SettingItem(
+                    key = LivePlayerSettingKeys.DANMAKU_OPACITY,
+                    title = "弹幕透明度",
+                    subtitle = "${(session.danmaku.opacity * 100).toInt()}%",
+                ),
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),
             )
         (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.submit(list)
