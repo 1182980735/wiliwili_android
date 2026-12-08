@@ -183,7 +183,13 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
     override fun onResume() {
         super.onResume()
         applyBackButtonSizing()
-        (binding.recycler.layoutManager as? GridLayoutManager)?.spanCount = spanCountForWidth(resources)
+        // 只在列数真的变化时才赋值：spanCount 重复赋值会触发 requestLayout，
+        // ViewPager2 包裹下 onResume 会被反复调用，导致列表被顶回开头。
+        val lm = binding.recycler.layoutManager as? GridLayoutManager
+        val desiredSpan = spanCountForWidth(resources)
+        if (lm != null && lm.spanCount != desiredSpan) {
+            lm.spanCount = desiredSpan
+        }
         viewportFillMonitor?.scheduleCheck()
     }
 
@@ -414,8 +420,14 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                 val (visibleItems, hasMore) = checkNotNull(loadedPage)
                 if (token != requestToken) return@launch
                 visibleItems.forEach { loadedStableKeys.add(it.stableKey()) }
-                if (isRefresh) adapter.submit(visibleItems) else adapter.append(visibleItems)
-                maybeFocusFirstItem()
+                if (isRefresh) {
+                    adapter.submit(visibleItems)
+                    // 只有刷新/首次加载才把焦点拉回第一项；
+                    // 翻页追加走 append，动焦点会把列表顶回开头。
+                    maybeFocusFirstItem()
+                } else {
+                    adapter.append(visibleItems)
+                }
                 _binding?.recycler?.postIfAlive(isAlive = { _binding != null }) { dpadGridController?.consumePendingFocusAfterLoadMore() }
                 endReached = !hasMore
                 page = targetPage

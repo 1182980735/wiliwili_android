@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 我的收藏二级 Tab 容器：默认收藏夹 / 我创建的 / 收藏与订阅 / 追番 / 追剧 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- 用外层容器居中包裹，TabLayout 自身按内容宽度排布，避免 fixed 模式被平分拉开 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="horizontal">
+
+        <blbl.cat3399.core.ui.UserScaleTabLayout
+            android:id="@+id/fav_tab_layout"
+            style="@style/Widget.Blbl.TabLayout"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:focusable="false"
+            app:tabIndicatorColor="?attr/blblAccent"
+            app:tabIndicatorFullWidth="false"
+            app:tabMinWidth="0dp"
+            app:tabMode="scrollable"
+            app:tabPaddingEnd="10dp"
+            app:tabPaddingStart="10dp"
+            app:tabSelectedTextColor="?attr/blblAccent"
+            app:tabTextAppearance="@style/TextAppearance.Blbl.Tab"
+            app:tabTextColor="?attr/blblOnPageBackdropSecondary" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/wiliwili_page_divider_height"
+        android:background="@drawable/bg_wiliwili_page_divider" />
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/fav_view_pager"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

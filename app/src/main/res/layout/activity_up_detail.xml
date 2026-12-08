@@ -335,4 +335,13 @@
             android:nestedScrollingEnabled="true"
             android:padding="8dp" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- 自己的空间里，「收藏」Tab 复用「我的收藏」那套 5 个子页 -->
+    <FrameLayout
+        android:id="@+id/fav_host_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/blblContentBackground"
+        android:visibility="gone"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

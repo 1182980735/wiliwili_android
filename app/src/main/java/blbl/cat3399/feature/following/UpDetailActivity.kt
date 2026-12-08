@@ -507,9 +507,38 @@ class UpDetailActivity : BaseActivity() {
         recycler.setPadding(side, recycler.paddingTop, side, recycler.paddingBottom)
     }
 
+    /** 当前看的是不是自己的空间（决定「收藏」是否复用「我的收藏」那套子页）。 */
+    private val isSelfSpace: Boolean by lazy {
+        val selfMid = BiliClient.cookies.getCookieValue("DedeUserID")?.trim()?.toLongOrNull()
+        selfMid != null && selfMid == mid
+    }
+
+    /**
+     * 自己的空间里用「我的收藏」容器（默认收藏夹 / 我创建的 / 收藏与订阅 / 追番 / 追剧）
+     * 顶替原来的「按收藏夹分 Tab」视图。
+     */
+    private fun applySelfFavHost(show: Boolean) {
+        val b = binding
+        val container = b.favHostContainer
+        if (show && isSelfSpace) {
+            container.isVisible = true
+            b.swipeRefresh.isVisible = false
+            b.favoriteFolderTabs.isVisible = false
+            if (supportFragmentManager.findFragmentById(R.id.fav_host_container) == null) {
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fav_host_container, blbl.cat3399.feature.my.MyFavHostFragment())
+                    .commitAllowingStateLoss()
+            }
+        } else {
+            container.isVisible = false
+            b.swipeRefresh.isVisible = true
+        }
+    }
+
     private fun switchTab(next: UpTab) {
         if (currentTab == next) return
         currentTab = next
+        applySelfFavHost(next == UpTab.FAVORITES)
         // Tab switching can be triggered by focus changes while RecyclerView is recycling children
         // (e.g. during generic motion scroll). Switching adapter/layout manager synchronously at that
         // moment can crash with "Cannot call removeView(At) within removeView(At)".
@@ -552,7 +581,9 @@ class UpDetailActivity : BaseActivity() {
     private fun applyRecyclerForCurrentTab() {
         binding.recycler.clearOnScrollListeners()
         applyDynamicCardWidth()
-        binding.favoriteFolderTabs.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
+        // 自己的空间用「我的收藏」容器顶替，不再显示旧的收藏夹横条
+        binding.favoriteFolderTabs.visibility =
+            if (currentTab == UpTab.FAVORITES && !isSelfSpace) View.VISIBLE else View.GONE
         binding.btnFavoriteSearch.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
         binding.btnFavoriteSort.visibility = if (currentTab == UpTab.FAVORITES) View.VISIBLE else View.GONE
         if (currentTab == UpTab.DYNAMIC) {

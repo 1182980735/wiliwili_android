@@ -24,6 +24,14 @@ class FavFolderAdapter(
         notifyItemRangeChanged(0, itemCount)
     }
 
+    /** 追加一页数据，只插入新增区间，不触发整表重绘。 */
+    fun append(list: List<FavFolder>) {
+        if (list.isEmpty()) return
+        val start = items.size
+        items.addAll(list)
+        notifyItemRangeInserted(start, list.size)
+    }
+
     fun submit(list: List<FavFolder>) {
         items.clear()
         items.addAll(list)

@@ -1151,6 +1151,7 @@ object BiliApi {
                         title = obj.optString("title", ""),
                         coverUrl = obj.optString("cover").takeIf { it.isNotBlank() },
                         mediaCount = obj.optInt("media_count", 0),
+                        attr = obj.optInt("attr", 0),
                     ),
                 )
             }
@@ -1168,6 +1169,59 @@ object BiliApi {
             }
         }
         return enriched
+    }
+
+    /**
+     * 我收藏 / 订阅的收藏夹（官方「我的收藏与订阅」）。
+     *
+     * 接口：/x/v3/fav/folder/collected/list，返回自己被别人收藏夹收录的条目，
+     * 其中 collections 为订阅的合集，其余为收藏夹。
+     */
+    suspend fun favFoldersCollected(
+        upMid: Long,
+        pn: Int = 1,
+        ps: Int = 20,
+    ): BiliApi.HasMorePage<FavFolder> {
+        val url =
+            BiliClient.withQuery(
+                "https://api.bilibili.com/x/v3/fav/folder/collected/list",
+                mapOf(
+                    "up_mid" to upMid.toString(),
+                    "rid" to "0",
+                    "pn" to pn.coerceAtLeast(1).toString(),
+                    "ps" to ps.coerceIn(1, 40).toString(),
+                    "platform" to "web",
+                    "web_location" to "333.1387",
+                ),
+            )
+        val json = BiliClient.getJson(url)
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            val msg = json.optString("message", json.optString("msg", ""))
+            throw BiliApiException(apiCode = code, apiMessage = msg)
+        }
+        val data = json.optJSONObject("data")
+        val list = data?.optJSONArray("list") ?: JSONArray()
+        val hasMore = data?.optBoolean("has_more", false) ?: false
+        val total = data?.optInt("count", 0) ?: 0
+        val out = withContext(Dispatchers.Default) {
+            val acc = ArrayList<FavFolder>(list.length())
+            for (i in 0 until list.length()) {
+                val obj = list.optJSONObject(i) ?: continue
+                val mediaId = obj.optLong("id").takeIf { it > 0 } ?: continue
+                acc.add(
+                    FavFolder(
+                        mediaId = mediaId,
+                        title = obj.optString("title", ""),
+                        coverUrl = obj.optString("cover").takeIf { it.isNotBlank() },
+                        mediaCount = obj.optInt("media_count", 0),
+                        attr = null,
+                    ),
+                )
+            }
+            acc
+        }
+        return BiliApi.HasMorePage(items = out, page = pn.coerceAtLeast(1), hasMore = hasMore, total = total)
     }
 
     /**

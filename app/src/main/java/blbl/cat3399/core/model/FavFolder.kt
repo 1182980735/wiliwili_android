@@ -10,5 +10,7 @@ data class FavFolder(
     val title: String,
     val coverUrl: String?,
     val mediaCount: Int,
+    /** 0 = 自建，1 = 默认收藏夹；订阅来的条目为 null。 */
+    val attr: Int? = null,
 )
 
