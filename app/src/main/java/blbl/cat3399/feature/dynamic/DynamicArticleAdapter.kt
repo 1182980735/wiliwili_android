@@ -143,12 +143,13 @@ internal class DynamicArticleAdapter(
 
             bindImages(item)
 
+            // 底部操作栏只保留图标与数字，不再叠「转发 / 评论 / 点赞」文字。
             binding.btnDynamicForward.text =
-                item.forwardCount?.let { "转发 ${Format.count(it)}" } ?: "转发"
+                item.forwardCount?.takeIf { it > 0 }?.let { Format.count(it) }.orEmpty()
             binding.btnDynamicComment.text =
-                item.commentCount?.let { "评论 ${Format.count(it)}" } ?: "评论"
+                item.commentCount?.takeIf { it > 0 }?.let { Format.count(it) }.orEmpty()
             binding.btnDynamicLike.text =
-                item.likeCount?.let { "点赞 ${Format.count(it)}" } ?: "点赞"
+                item.likeCount?.takeIf { it > 0 }?.let { Format.count(it) }.orEmpty()
 
             val openDetail = View.OnClickListener { onClick(item) }
             binding.root.setOnClickListener(openDetail)
