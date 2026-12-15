@@ -3,6 +3,7 @@ package blbl.cat3399.core.net
 import android.util.Base64
 import android.os.SystemClock
 import blbl.cat3399.core.log.AppLog
+import blbl.cat3399.core.util.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,7 +84,7 @@ object WebCookieMaintainer {
         val epochDay = nowMs / 86_400_000L
         if (BiliClient.prefs.buvidActivatedMid == mid && BiliClient.prefs.buvidActivatedEpochDay == epochDay) return
 
-        runCatching {
+        runSuspendCatching {
             val rand = ByteArray(32 + 8 + 4)
             java.security.SecureRandom().nextBytes(rand)
             // 覆盖中间字节以模拟PiliPlus的固定PNG尾部标记
@@ -220,14 +221,14 @@ object WebCookieMaintainer {
         AppLog.i(TAG, "ensureWebFingerprintCookies enter needHomepage=$needHomepage needSpi=$needSpi")
         if (needHomepage) {
             val t0 = SystemClock.elapsedRealtime()
-            runCatching { BiliClient.getBytes("https://www.bilibili.com/") }
+            runSuspendCatching { BiliClient.getBytes("https://www.bilibili.com/") }
                 .onFailure { AppLog.w(TAG, "ensureWebFingerprintCookies homepage failed", it) }
             AppLog.i(TAG, "ensureWebFingerprintCookies homepage cost=${SystemClock.elapsedRealtime() - t0}ms")
         }
 
         if (needSpi) {
             val t0 = SystemClock.elapsedRealtime()
-            runCatching {
+            runSuspendCatching {
                 val json = BiliClient.getJson("https://api.bilibili.com/x/frontend/finger/spi")
                 val data = json.optJSONObject("data") ?: JSONObject()
                 val b3 = data.optString("b_3", "").trim()
@@ -267,9 +268,8 @@ object WebCookieMaintainer {
         val existing = BiliClient.cookies.getCookie("bili_ticket")
         if (existing != null && existing.expiresAt - nowMs > 6 * 60 * 60 * 1000) return
         if (BiliClient.prefs.biliTicketCheckedEpochDay == epochDay) return
-        BiliClient.prefs.biliTicketCheckedEpochDay = epochDay
 
-        runCatching {
+        runSuspendCatching {
             val ts = (nowMs / 1000).toString()
             val hexsign = hmacSha256Hex(key = BILI_TICKET_HMAC_KEY, message = "ts$ts")
             val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty()
@@ -293,7 +293,7 @@ object WebCookieMaintainer {
             val ticket = data.optString("ticket", "").trim()
             val createdAt = data.optLong("created_at", 0L)
             val ttl = data.optLong("ttl", 0L)
-            if (ticket.isBlank() || createdAt <= 0L || ttl <= 0L) return@runCatching
+            if (ticket.isBlank() || createdAt <= 0L || ttl <= 0L) return@runSuspendCatching
 
             val expiresSec = createdAt + ttl
             val expiresAt = expiresSec * 1000L
@@ -303,6 +303,8 @@ object WebCookieMaintainer {
                     buildCookie(name = "bili_ticket_expires", value = expiresSec.toString(), expiresAt = expiresAt),
                 ),
             )
+            // 只有成功写入票据才记当日已检查；网络失败/响应异常时保留重试机会
+            BiliClient.prefs.biliTicketCheckedEpochDay = epochDay
             AppLog.i(TAG, "bili_ticket updated")
         }.onFailure {
             AppLog.w(TAG, "ensureBiliTicket failed", it)
@@ -330,7 +332,7 @@ object WebCookieMaintainer {
             if (BiliClient.prefs.webCookieRefreshCheckedEpochDay == epochDay) return@withLock
 
             val biliJct = BiliClient.cookies.getCookieValue("bili_jct")?.takeIf { it.isNotBlank() } ?: return@withLock
-            runCatching {
+            runSuspendCatching {
                 val infoUrl =
                     BiliClient.withQuery(
                         "https://passport.bilibili.com/x/passport-login/web/cookie/info",
@@ -339,7 +341,7 @@ object WebCookieMaintainer {
                 val info = BiliClient.getJson(infoUrl)
                 val data = info.optJSONObject("data") ?: JSONObject()
                 val shouldRefresh = data.optBoolean("refresh", false)
-                if (!shouldRefresh) return@runCatching
+                if (!shouldRefresh) return@runSuspendCatching
 
                 val ts = data.optLong("timestamp", nowMs).takeIf { it > 0 } ?: nowMs
                 val correspondPath = withContext(Dispatchers.Default) { getCorrespondPath(ts) }
@@ -363,7 +365,7 @@ object WebCookieMaintainer {
                 if (newRefreshToken.isNotBlank()) BiliClient.prefs.webRefreshToken = newRefreshToken
 
                 val newBiliJct = BiliClient.cookies.getCookieValue("bili_jct")?.takeIf { it.isNotBlank() } ?: biliJct
-                runCatching {
+                runSuspendCatching {
                     BiliClient.postFormJson(
                         "https://passport.bilibili.com/x/passport-login/web/confirm/refresh",
                         form =

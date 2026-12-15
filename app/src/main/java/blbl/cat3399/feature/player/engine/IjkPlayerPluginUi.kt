@@ -78,6 +78,7 @@ internal object IjkPlayerPluginUi {
                     popup?.dismiss()
                     AppToast.show(activity, if (isUpdate) "已取消更新" else "已取消下载")
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("IjkPlugin", "install failed: ${t.message}", t)
                     popup?.dismiss()
                     AppToast.showLong(activity, "IjkPlayer 插件${if (isUpdate) "更新" else "下载"}失败：${t.message ?: "未知错误"}")

@@ -4,6 +4,7 @@ import blbl.cat3399.core.model.BangumiSeason
 import blbl.cat3399.core.model.Following
 import blbl.cat3399.core.model.LiveRoomCard
 import blbl.cat3399.core.model.VideoCard
+import blbl.cat3399.core.util.runSuspendCatching
 import blbl.cat3399.core.model.SearchHotItem
 import blbl.cat3399.core.net.BiliClient
 import kotlinx.coroutines.Dispatchers
@@ -705,6 +706,6 @@ internal object SearchApi {
      */
     private suspend fun ensureSearchCookies(force: Boolean = false) {
         if (!force && !BiliClient.cookies.getCookieValue("buvid3").isNullOrBlank()) return
-        runCatching { BiliClient.getBytes("https://www.bilibili.com/") }
+        runSuspendCatching { BiliClient.getBytes("https://www.bilibili.com/") }
     }
 }

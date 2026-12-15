@@ -975,6 +975,7 @@ internal object VideoApi {
             dmFilterUserCache = DmFilterUserCache(mid = mid, fetchedAtMs = now, filter = fetched)
             return fetched
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             if ((t as? BiliApiException)?.apiCode == -101) {
                 dmFilterUserCache = null
                 return DanmakuUserFilter.EMPTY

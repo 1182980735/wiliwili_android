@@ -94,6 +94,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import blbl.cat3399.core.util.runSuspendCatching
 
 class VideoDetailActivity : BaseActivity() {
     private val playerResultLauncher =
@@ -266,6 +267,7 @@ class VideoDetailActivity : BaseActivity() {
     override fun onDestroy() {
         inlinePlayerController?.release()
         inlinePlayerController = null
+        if (this::headerAdapter.isInitialized) headerAdapter.releaseDanmaku()
         commentsPopupHandle?.dismiss()
         commentsPopupController?.release()
         commentsPopupHandle = null
@@ -1009,7 +1011,7 @@ class VideoDetailActivity : BaseActivity() {
                             if (seasonId != null && mid != null) {
                                 val archivesPage =
                                     withContext(Dispatchers.IO) {
-                                        runCatching { BiliApi.ugcSeasonArchives(mid = mid, seasonId = seasonId, pageSize = 200) }.getOrNull()
+                                        runSuspendCatching { BiliApi.ugcSeasonArchives(mid = mid, seasonId = seasonId, pageSize = 200) }.getOrNull()
                                     }
                                 if (archivesPage != null) {
                                     val parsedFromApi = parseVideoCardsToPlaylistParsed(archivesPage.items, ::defaultVideoCardPlaylistItem)
@@ -1031,12 +1033,12 @@ class VideoDetailActivity : BaseActivity() {
                         coroutineScope {
                             val tagsDeferred =
                                 async(Dispatchers.IO) {
-                                    runCatching { BiliApi.viewTags(bvid = resolvedBvid, aid = resolvedAid, cid = resolvedCid) }
+                                    runSuspendCatching { BiliApi.viewTags(bvid = resolvedBvid, aid = resolvedAid, cid = resolvedCid) }
                                         .getOrDefault(emptyList())
                                 }
                             val relatedDeferred =
                                 async(Dispatchers.IO) {
-                                    runCatching { BiliApi.archiveRelated(bvid = resolvedBvid, aid = resolvedAid) }
+                                    runSuspendCatching { BiliApi.archiveRelated(bvid = resolvedBvid, aid = resolvedAid) }
                                         .getOrDefault(emptyList())
                                 }
                             tagsDeferred.await() to relatedDeferred.await()
@@ -1211,7 +1213,7 @@ class VideoDetailActivity : BaseActivity() {
         lifecycleScope.launch {
             val available =
                 withContext(Dispatchers.IO) {
-                    runCatching {
+                    runSuspendCatching {
                         BiliApi.playUrl(
                             VideoPlayRequest(
                                 kind = VideoPlayKind.UGC,
@@ -1785,15 +1787,15 @@ class VideoDetailActivity : BaseActivity() {
                             coroutineScope {
                                 val likedJob =
                                     async {
-                                        runCatching { BiliApi.archiveHasLike(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                        runSuspendCatching { BiliApi.archiveHasLike(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                     }
                                 val coinsJob =
                                     async {
-                                        runCatching { BiliApi.archiveCoins(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                        runSuspendCatching { BiliApi.archiveCoins(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                     }
                                 val favouredJob =
                                     async {
-                                        runCatching { BiliApi.archiveFavoured(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                        runSuspendCatching { BiliApi.archiveFavoured(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                     }
                                 Triple(likedJob.await(), coinsJob.await(), favouredJob.await())
                             }

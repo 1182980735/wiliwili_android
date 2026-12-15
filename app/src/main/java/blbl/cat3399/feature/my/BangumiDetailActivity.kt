@@ -118,6 +118,7 @@ class BangumiDetailActivity : BaseActivity() {
     override fun onDestroy() {
         commentsController?.release()
         commentsController = null
+        if (this::headerAdapter.isInitialized) headerAdapter.releaseDanmaku()
         super.onDestroy()
     }
 

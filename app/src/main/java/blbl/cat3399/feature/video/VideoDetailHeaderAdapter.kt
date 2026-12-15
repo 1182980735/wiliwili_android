@@ -83,6 +83,9 @@ class VideoDetailHeaderAdapter(
 ) : RecyclerView.Adapter<VideoDetailHeaderAdapter.Vh>() {
     private var holderRef: WeakReference<Vh>? = null
     private var forcedCoverHeightPx: Int = 0
+    // 记录创建过的弹幕视图：宿主页销毁时统一释放其渲染线程与缓存。
+    // 列表滚动导致的临时 detach 只 stop，不影响滚回后继续显示弹幕。
+    private val createdDanmakuViews = ArrayList<DanmakuView>()
 
     private var title: String? = null
     private var metaText: String? = null
@@ -301,6 +304,7 @@ class VideoDetailHeaderAdapter(
                 parent,
                 false,
             )
+        createdDanmakuViews.add(binding.inlineDanmakuView)
         return Vh(
             binding = binding,
             onPlayClick = onPlayClick,
@@ -387,6 +391,12 @@ class VideoDetailHeaderAdapter(
             seasonScrollToStart = seasonScrollToStart,
             recommendHeaderText = recommendHeaderText,
         )
+    }
+
+    /** 详情页销毁时调用：释放内嵌弹幕的渲染线程、引擎与位图缓存。 */
+    fun releaseDanmaku() {
+        createdDanmakuViews.forEach { it.release() }
+        createdDanmakuViews.clear()
     }
 
     override fun onViewAttachedToWindow(holder: Vh) {

@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import blbl.cat3399.core.util.runSuspendCatching
 
 class MyTabsFragment : Fragment(), MyTabContentSwitchFocusHost, BackPressHandler {
     private var _binding: FragmentMyTabsBinding? = null
@@ -290,7 +291,7 @@ class MyTabsFragment : Fragment(), MyTabContentSwitchFocusHost, BackPressHandler
                     val stat = if (mid > 0L) BiliApi.relationStat(mid) else null
                     val dynamicCount =
                         if (mid > 0L) {
-                            runCatching { BiliApi.dynamicCount(mid) }.getOrDefault(0L)
+                            runSuspendCatching { BiliApi.dynamicCount(mid) }.getOrDefault(0L)
                         } else {
                             0L
                         }

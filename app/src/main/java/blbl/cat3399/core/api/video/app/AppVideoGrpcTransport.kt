@@ -89,6 +89,7 @@ internal object BiliClientAppVideoGrpcTransport : AppVideoGrpcTransport {
         try {
             return block()
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             throw normalizeGrpcException(t)
         }
     }

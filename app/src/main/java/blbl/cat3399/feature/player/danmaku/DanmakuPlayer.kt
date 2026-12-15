@@ -324,6 +324,7 @@ internal class DanmakuPlayer(
                     } catch (ie: InterruptedException) {
                         // Ignore.
                     } catch (t: Throwable) {
+                        if (t is kotlinx.coroutines.CancellationException) throw t
                         AppLog.w(TAG, "updateFrame crashed", t)
                     }
                 }

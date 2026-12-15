@@ -22,6 +22,7 @@ import blbl.cat3399.feature.following.FollowingListActivity
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import blbl.cat3399.core.util.runSuspendCatching
 
 class UserInfoDialogFragment : DialogFragment() {
     private var _binding: DialogUserInfoBinding? = null
@@ -86,7 +87,7 @@ class UserInfoDialogFragment : DialogFragment() {
     private fun load() {
         binding.pbLoading.visibility = View.VISIBLE
         viewLifecycleOwner.lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 val nav = BiliApi.nav()
                 val data = nav.optJSONObject("data")
                 val isLogin = data?.optBoolean("isLogin") ?: false

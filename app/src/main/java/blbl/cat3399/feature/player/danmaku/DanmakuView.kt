@@ -247,10 +247,23 @@ class DanmakuView @JvmOverloads constructor(
         ReplyEmotePanelRepository.warmup(context)
         updateViewportIfNeeded()
         startPerfLoggingIfNeeded()
+        // 重新附着后需要一次重绘来驱动 onDraw -> player.draw -> startIfNeeded，
+        // 否则从 RecyclerView 回收池滚回来的内嵌弹幕不会恢复渲染。
+        postInvalidateOnAnimation()
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        stopPerfLogging()
+        // 列表滚动/页面切换都会触发 detach，此时只暂停渲染：
+        // release 会把 released 永久置 true 并退出工作线程，弹幕视图又不能重建，
+        // 滚出再滚回就永久不显示了。真正的释放在宿主销毁时调用 release()。
+        player.stop()
+        debugStats.reset()
+    }
+
+    /** 宿主页面销毁时调用：释放渲染线程、引擎与位图缓存。之后该 View 不可再复用。 */
+    fun release() {
         stopPerfLogging()
         player.release()
         debugStats.reset()

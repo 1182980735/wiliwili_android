@@ -17,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import blbl.cat3399.core.model.VideoCard
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal fun PlayerActivity.applyOsdButtonsVisibility() {
     val enabled = BiliClient.prefs.playerOsdButtons.toSet()
@@ -112,15 +113,15 @@ internal fun PlayerActivity.refreshActionButtonStatesFromServer(
                         coroutineScope {
                             val likedJob =
                                 async {
-                                    runCatching { BiliApi.archiveHasLike(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                    runSuspendCatching { BiliApi.archiveHasLike(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                 }
                             val coinsJob =
                                 async {
-                                    runCatching { BiliApi.archiveCoins(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                    runSuspendCatching { BiliApi.archiveCoins(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                 }
                             val favouredJob =
                                 async {
-                                    runCatching { BiliApi.archiveFavoured(bvid = requestBvid, aid = requestAid) }.getOrNull()
+                                    runSuspendCatching { BiliApi.archiveFavoured(bvid = requestBvid, aid = requestAid) }.getOrNull()
                                 }
                             Triple(likedJob.await(), coinsJob.await(), favouredJob.await())
                         }

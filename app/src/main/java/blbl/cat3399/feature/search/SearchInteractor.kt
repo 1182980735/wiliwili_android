@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 /**
  * 搜索交互器，负责搜索业务逻辑处理
@@ -63,7 +64,7 @@ class SearchInteractor(
 
     fun loadHotAndDefault() {
         fragment.viewLifecycleOwner.lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 val hint = BiliApi.searchDefaultText()
                 state.defaultHint = hint
                 renderer.updateQueryUi()
@@ -74,7 +75,7 @@ class SearchInteractor(
             return
         }
         fragment.viewLifecycleOwner.lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 val hot = BiliApi.searchHot(limit = 50)
                 state.hotKeywords = hot
                 renderer.updateHotUi(hot)
@@ -127,7 +128,7 @@ class SearchInteractor(
         suggestJob =
             fragment.viewLifecycleOwner.lifecycleScope.launch {
                 delay(200)
-                runCatching { BiliApi.searchSuggest(term.lowercase()) }
+                runSuspendCatching { BiliApi.searchSuggest(term.lowercase()) }
                     .onSuccess {
                         state.suggestKeywords = it
                         renderer.updateMiddleUi(historyMatches(term), extra = state.suggestKeywords)

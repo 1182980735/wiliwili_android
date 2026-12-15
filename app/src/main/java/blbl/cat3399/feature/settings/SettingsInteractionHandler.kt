@@ -74,6 +74,7 @@ import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import org.json.JSONObject
+import blbl.cat3399.core.util.runSuspendCatching
 
 class SettingsInteractionHandler(
     private val activity: SettingsActivity,
@@ -276,6 +277,7 @@ class SettingsInteractionHandler(
             AppLog.w("Settings", "OpenDocument not supported", e)
             AppToast.showLong(activity, "当前设备不支持导入配置")
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             AppLog.w("Settings", "open import config picker failed", t)
             AppToast.showLong(activity, "打开导入文件失败")
         }
@@ -455,6 +457,7 @@ class SettingsInteractionHandler(
                 } catch (_: CancellationException) {
                     popup?.dismiss()
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     popup?.dismiss()
                     AppLog.w("Settings", "upload logs failed", t)
                     val msg = t.message?.takeIf { it.isNotBlank() } ?: "未知错误"
@@ -640,6 +643,7 @@ class SettingsInteractionHandler(
             AppLog.w("Settings", "CreateDocument not supported; fallback to local $logTag export", e)
             onFallbackToLocal()
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             pendingDocumentExport = null
             AppLog.w("Settings", "open $logTag export picker failed; fallback to local export", t)
             onFallbackToLocal()
@@ -672,7 +676,7 @@ class SettingsInteractionHandler(
     ): Job {
         return activity.lifecycleScope.launch {
             AppToast.show(activity, startToast)
-            runCatching {
+            runSuspendCatching {
                 withContext(Dispatchers.IO) { work() }
             }.onSuccess(onSuccess)
                 .onFailure { t ->
@@ -2804,6 +2808,7 @@ class SettingsInteractionHandler(
                     popup?.dismiss()
                     AppToast.show(activity, "已取消")
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("Settings", "clear cache failed: ${t.message}", t)
                     popup?.dismiss()
                     AppToast.showLong(activity, "清理失败")
@@ -2886,6 +2891,7 @@ class SettingsInteractionHandler(
                 } catch (_: CancellationException) {
                     return@launch
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     state.testUpdateCheckState = TestUpdateCheckState.Error(t.message ?: "检查失败")
                     state.testUpdateCheckedAtMs = System.currentTimeMillis()
                 }

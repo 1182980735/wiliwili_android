@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.util.Locale
+import blbl.cat3399.core.util.runSuspendCatching
 
 /**
  * 主活动，负责应用的主要导航和界面管理
@@ -276,6 +277,8 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
             }
         }
         showLastCrashPromptIfNeeded()
+        // 启动时按开关（默认关）检查新版本；此前该函数没有任何调用点，自动更新形同虚设
+        maybeStartAutoUpdateCheck()
         showIjkKernelUpdatePromptIfNeeded()
         showAutoUpdatePromptIfReady()
     }
@@ -727,7 +730,7 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
         userInfoOverlay.pbLoading.visibility = View.VISIBLE
         userInfoLoadJob =
             lifecycleScope.launch {
-                runCatching {
+                runSuspendCatching {
                     val nav = BiliApi.nav()
                     val data = nav.optJSONObject("data")
                     val isLogin = data?.optBoolean("isLogin") ?: false
@@ -1031,6 +1034,8 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
                 onDismiss = {
                     disclaimerPopup = null
                     if (!BiliClient.prefs.disclaimerAccepted && !isChangingConfigurations) finish()
+                    // 首次同意免责声明后立即尝试检查更新（不会等下一次 onResume）
+                    maybeStartAutoUpdateCheck()
                     showIjkKernelUpdatePromptIfNeeded()
                 },
             )
@@ -1113,17 +1118,21 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
         if (autoUpdateCheckStarted || autoUpdateCheckJob?.isActive == true) return
 
         autoUpdateCheckStarted = true
+        AppLog.i("Update", "auto update check start current=${BuildConfig.VERSION_NAME}")
         autoUpdateCheckJob =
             lifecycleScope.launch {
                 try {
                     val update = ApkUpdater.fetchLatestUpdate()
-                    if (!ApkUpdater.isRemoteNewer(update.versionName, BuildConfig.VERSION_NAME)) return@launch
+                    val newer = ApkUpdater.isRemoteNewer(update.versionName, BuildConfig.VERSION_NAME)
+                    AppLog.i("Update", "auto update check done remote=${update.versionName} current=${BuildConfig.VERSION_NAME} newer=$newer")
+                    if (!newer) return@launch
                     if (BiliClient.prefs.autoUpdateIgnoredVersionName == update.versionName) return@launch
                     pendingAutoUpdate = update
                     showAutoUpdatePromptIfReady()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("Update", "auto update check failed", t)
                 }
             }
@@ -1167,7 +1176,7 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
             return
         }
         lifecycleScope.launch {
-            runCatching {
+            runSuspendCatching {
                 val nav = BiliApi.nav()
                 val data = nav.optJSONObject("data")
                 val isLogin = data?.optBoolean("isLogin") ?: false
@@ -1184,8 +1193,9 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
     }
 
     private fun showLoggedIn(avatarUrl: String?) {
+        // 侧栏头像既是登录态的展示，也是打开账号浮层的入口；与下方的登录按钮互斥显示
         binding.btnSidebarLogin.visibility = android.view.View.GONE
-        binding.ivSidebarUser.visibility = android.view.View.GONE
+        binding.ivSidebarUser.visibility = android.view.View.VISIBLE
         val normalizedUrl = blbl.cat3399.core.image.ImageUrl.avatar(avatarUrl)
         blbl.cat3399.core.image.ImageLoader.loadInto(binding.ivSidebarUser, normalizedUrl)
         if (binding.btnSidebarLogin.isFocused) {
@@ -1194,8 +1204,9 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
     }
 
     private fun showLoggedOut() {
+        // 未登录时必须露出登录入口：设置页与「我的」页都没有其它可直接触达的登录按钮
         binding.ivSidebarUser.visibility = android.view.View.GONE
-        binding.btnSidebarLogin.visibility = android.view.View.GONE
+        binding.btnSidebarLogin.visibility = android.view.View.VISIBLE
         if (binding.ivSidebarUser.isFocused) {
             binding.btnSidebarLogin.requestFocus()
         }

@@ -186,6 +186,7 @@ object ApkUpdateFlow {
                     popup?.dismiss()
                     AppToast.show(activity, "已取消更新")
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("Update", "update failed: ${t.message}", t)
                     popup?.dismiss()
                     AppToast.showLong(activity, "更新失败：${t.message ?: "未知错误"}")

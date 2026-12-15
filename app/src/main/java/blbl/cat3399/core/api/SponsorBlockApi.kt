@@ -4,6 +4,7 @@ import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
+import blbl.cat3399.core.util.runSuspendCatching
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -156,7 +157,7 @@ object SponsorBlockApi {
                 videoDurationMs = videoDurationMs,
                 segments = validSegments,
             ).toString()
-        return runCatching {
+        return runSuspendCatching {
             BiliClient.requestStringResponse(
                 url = url,
                 method = "POST",
@@ -227,7 +228,7 @@ object SponsorBlockApi {
 
     private suspend fun querySkipSegmentsOnce(baseUrl: String, bvid: String, cid: Long?, forceRefresh: Boolean): RequestAttempt {
         val url = buildSkipSegmentsUrl(baseUrl = baseUrl, bvid = bvid, cid = cid)
-        return runCatching {
+        return runSuspendCatching {
             BiliClient.requestStringResponse(
                 url = url,
                 method = "GET",

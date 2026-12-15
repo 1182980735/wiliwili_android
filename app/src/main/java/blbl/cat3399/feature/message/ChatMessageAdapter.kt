@@ -157,6 +157,7 @@ internal class ChatMessageAdapter(
                     notifyDataSetChanged()
                 }
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.w("ChatMessageAdapter", "load emote failed text=${emote.text}", t)
             } finally {
                 loadingEmotes.remove(emote.text)

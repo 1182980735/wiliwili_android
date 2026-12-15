@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal data class PlayerUpQuickOwner(
     val mid: Long = 0L,
@@ -115,7 +116,7 @@ internal class PlayerUpQuickCardController(
                 try {
                     val isFollowed =
                         withContext(Dispatchers.IO) {
-                            runCatching { BiliApi.spaceAccInfo(mid).isFollowed }.getOrNull()
+                            runSuspendCatching { BiliApi.spaceAccInfo(mid).isFollowed }.getOrNull()
                         }
                     if (token != stateToken) return@launch
                     if (owner.mid != mid) return@launch

@@ -392,6 +392,7 @@ class LiveMessageClient(
             }
             out.toByteArray()
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             null
         } finally {
             inflater.end()

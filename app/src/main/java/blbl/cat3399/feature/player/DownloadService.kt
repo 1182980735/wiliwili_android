@@ -187,6 +187,7 @@ class DownloadService : Service() {
         } catch (_: CancellationException) {
             markCanceled(job.taskId)
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             AppLog.w(TAG, "task failed task=${job.taskId} ${t.message}", t)
             DownloadTaskStore.update(job.taskId) { current ->
                 current.copy(

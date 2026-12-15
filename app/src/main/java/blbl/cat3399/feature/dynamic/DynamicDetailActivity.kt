@@ -25,6 +25,7 @@ import blbl.cat3399.databinding.ActivityDynamicDetailBinding
 import blbl.cat3399.feature.gallery.ImageGalleryActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 class DynamicDetailActivity : BaseActivity() {
     private lateinit var binding: ActivityDynamicDetailBinding
@@ -73,7 +74,7 @@ class DynamicDetailActivity : BaseActivity() {
         binding.actionBar.removeAllViews()
         binding.actionBar.addView(action("点赞") {
             lifecycleScope.launch {
-                runCatching { BiliApi.dynamicLike(dynamicId, !liked) }
+                runSuspendCatching { BiliApi.dynamicLike(dynamicId, !liked) }
                     .onSuccess { liked = !liked; AppToast.show(this@DynamicDetailActivity, if (liked) "已点赞" else "已取消点赞") }
                     .onFailure { toastError(it) }
             }
@@ -81,7 +82,7 @@ class DynamicDetailActivity : BaseActivity() {
         binding.actionBar.addView(action("评论") {
             AppPopup.input(this, "评论动态", "", "输入评论内容", inputType = InputType.TYPE_CLASS_TEXT, onPositive = { text ->
                 if (text.isNotBlank()) lifecycleScope.launch {
-                    runCatching { BiliApi.dynamicComment(dynamicId, text, commentType, commentOid) }
+                    runSuspendCatching { BiliApi.dynamicComment(dynamicId, text, commentType, commentOid) }
                         .onSuccess { AppToast.show(this@DynamicDetailActivity, "评论已发送"); loadComments(force = true) }
                         .onFailure { toastError(it) }
                 }
@@ -90,7 +91,7 @@ class DynamicDetailActivity : BaseActivity() {
         binding.actionBar.addView(action("转发") {
             AppPopup.input(this, "转发动态", "", "转发理由（可留空）", onPositive = { text ->
                 lifecycleScope.launch {
-                    runCatching { BiliApi.dynamicRepost(dynamicId, text) }
+                    runSuspendCatching { BiliApi.dynamicRepost(dynamicId, text) }
                         .onSuccess { AppToast.show(this@DynamicDetailActivity, "已转发") }
                         .onFailure { toastError(it) }
                 }
@@ -98,7 +99,7 @@ class DynamicDetailActivity : BaseActivity() {
         })
         binding.actionBar.addView(action("删除") {
             lifecycleScope.launch {
-                runCatching { BiliApi.dynamicDelete(dynamicId) }
+                runSuspendCatching { BiliApi.dynamicDelete(dynamicId) }
                     .onSuccess { AppToast.show(this@DynamicDetailActivity, "动态已删除"); finish() }
                     .onFailure { toastError(it) }
             }

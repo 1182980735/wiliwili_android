@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal object PlayerSettingKeys {
     const val PLAYER_ENGINE = "player_engine"
@@ -828,7 +829,7 @@ internal fun PlayerActivity.showDanmakuHistoryDialog() {
         val dates =
             months
                 .flatMap { month ->
-                    runCatching { BiliApi.danmakuHistoryDates(cid = cid, month = month) }
+                    runSuspendCatching { BiliApi.danmakuHistoryDates(cid = cid, month = month) }
                         .onFailure { AppLog.w("Player", "history dates failed month=$month", it) }
                         .getOrDefault(emptyList())
                 }.distinct()

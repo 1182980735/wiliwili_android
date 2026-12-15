@@ -72,6 +72,7 @@ object ImageLoader {
                     }
                 }
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.w(TAG, "load failed url=$normalized", t)
             }
         }

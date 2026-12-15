@@ -370,12 +370,19 @@ object BiliClient {
     suspend fun ensureWbiKeys(): WbiSigner.Keys {
         val cached = wbiKeys
         val nowSec = System.currentTimeMillis() / 1000
-        // 如果缓存的密钥未过期，直接返回
-        if (cached != null && nowSec - cached.fetchedAtEpochSec < 12 * 60 * 60) return cached
+        // 只有密钥完整且未过期的缓存才可直接复用（旧版本可能缓存过空密钥）
+        if (cached != null &&
+            cached.imgKey.isNotBlank() &&
+            cached.subKey.isNotBlank() &&
+            nowSec - cached.fetchedAtEpochSec < 12 * 60 * 60
+        ) {
+            return cached
+        }
 
         // 从API获取新的密钥
         val url = "$BASE/x/web-interface/nav"
         val json = getJson(url)
+        val code = json.optInt("code", -1)
         val data = json.optJSONObject("data") ?: JSONObject()
         val wbi = data.optJSONObject("wbi_img") ?: JSONObject()
         val imgUrl = wbi.optString("img_url", "")
@@ -383,6 +390,16 @@ object BiliClient {
         // 从URL中提取密钥（文件名去除扩展名）
         val imgKey = imgUrl.substringAfterLast('/').substringBefore('.')
         val subKey = subUrl.substringAfterLast('/').substringBefore('.')
+        // 风控/异常响应同样是 HTTP 200，但没有 wbi_img。若把空密钥写进缓存，
+        // 后续所有 WBI 接口都会用错误签名并持续被 -403 拒绝 12 小时。
+        if (code != 0 || imgKey.isBlank() || subKey.isBlank()) {
+            AppLog.w(
+                TAG,
+                "ensureWbiKeys invalid response code=$code message=${json.optString("message", "")} " +
+                    "imgKeyBlank=${imgKey.isBlank()} subKeyBlank=${subKey.isBlank()}",
+            )
+            throw IOException("ensureWbiKeys failed code=$code message=${json.optString("message", "")}")
+        }
         val keys = WbiSigner.Keys(imgKey = imgKey, subKey = subKey, fetchedAtEpochSec = nowSec)
         wbiKeys = keys
         AppLog.i(TAG, "ensureWbiKeys imgKey=${imgKey.take(6)} subKey=${subKey.take(6)} isLogin=${data.optBoolean("isLogin")}")

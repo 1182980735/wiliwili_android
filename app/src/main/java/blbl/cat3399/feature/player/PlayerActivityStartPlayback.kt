@@ -31,6 +31,7 @@ import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.prefs.AppPrefs
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import blbl.cat3399.core.util.runSuspendCatching
 
 private const val RISK_CONTROL_USER_HINT = "当前账号可能被风控,请尽量联系开发者!"
 private const val STARTUP_ENHANCEMENT_FIRST_FRAME_POLL_COUNT = 600
@@ -167,7 +168,7 @@ private suspend fun PlayerActivity.loadVideoShotAfterFirstFrame(
     trace?.log("videoShot:start")
     val result =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runSuspendCatching {
                 BiliApi.videoShot(
                     bvid = bvid,
                     cid = cid,
@@ -411,7 +412,7 @@ internal fun PlayerActivity.startPlayback(
                 trace?.log("view:start")
                 val detailJob =
                     async(Dispatchers.IO) {
-                        runCatching {
+                        runSuspendCatching {
                             if (safeBvid.isNotBlank()) {
                                 BiliApi.videoDetail(safeBvid)
                             } else {
@@ -766,7 +767,7 @@ internal suspend fun PlayerActivity.refreshPartsListFromDetail(detail: VideoDeta
 
     val archivesPage =
         withContext(Dispatchers.IO) {
-            runCatching { BiliApi.ugcSeasonArchives(mid = safeMid, seasonId = seasonId, pageSize = 200) }.getOrNull()
+            runSuspendCatching { BiliApi.ugcSeasonArchives(mid = safeMid, seasonId = seasonId, pageSize = 200) }.getOrNull()
         } ?: return
 
     val parsedFromApi = parseVideoCardsToPlaylistParsed(archivesPage.items, ::videoCardToPlaylistItem)

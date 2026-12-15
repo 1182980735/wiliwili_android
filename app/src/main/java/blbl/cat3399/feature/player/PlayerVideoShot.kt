@@ -17,6 +17,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.util.concurrent.ConcurrentHashMap
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal data class VideoShot(
     val times: List<Int>,
@@ -58,7 +59,7 @@ internal data class VideoShot(
                     normalizedImageUrls
                         .map { imageUrl ->
                             async(Dispatchers.IO) {
-                                runCatching { BiliClient.getBytes(imageUrl) }
+                                runSuspendCatching { BiliClient.getBytes(imageUrl) }
                                     .onFailure { t -> AppLog.w(TAG, "download videoshot image failed: ${imageUrl.takeLast(32)}", t) }
                                     .getOrNull()
                                     ?.takeIf { it.isNotEmpty() }
@@ -87,7 +88,7 @@ internal data class VideoShot(
                                     }
                             val pvUrl = normalizeVideoShotUrl(pvData)
                             val timeBinary =
-                                runCatching { BiliClient.getBytes(pvUrl) }
+                                runSuspendCatching { BiliClient.getBytes(pvUrl) }
                                     .onFailure { t -> AppLog.w(TAG, "download videoshot pvdata failed", t) }
                                     .getOrNull()
                                     ?.takeIf { it.isNotEmpty() }

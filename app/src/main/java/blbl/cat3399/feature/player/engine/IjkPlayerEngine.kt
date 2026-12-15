@@ -346,6 +346,7 @@ internal class IjkPlayerEngine(
                 }
             }
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             listeners.forEach { it.onPlayerError(t) }
         }
     }

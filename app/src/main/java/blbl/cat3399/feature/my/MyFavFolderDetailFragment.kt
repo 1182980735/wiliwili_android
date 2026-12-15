@@ -46,6 +46,7 @@ import blbl.cat3399.feature.video.removeVideoCardAndRestoreFocus
 import blbl.cat3399.ui.RefreshKeyHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
     private var _binding: FragmentMyFavFolderDetailBinding? = null
@@ -328,7 +329,7 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                     failed++
                     return@forEach
                 }
-                runCatching {
+                runSuspendCatching {
                     BiliApi.favResourceDeal(
                         rid = aid,
                         addMediaIds = listOf(targetMediaId),
@@ -364,7 +365,7 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                     failed++
                     return@forEach
                 }
-                runCatching {
+                runSuspendCatching {
                     BiliApi.favResourceDelete(aid = aid, mediaId = mediaId)
                 }.onSuccess {
                     loadedStableKeys.remove(card.stableKey())

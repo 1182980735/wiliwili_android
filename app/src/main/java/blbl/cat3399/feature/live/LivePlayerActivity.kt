@@ -91,6 +91,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import blbl.cat3399.core.util.runSuspendCatching
 
 private object LivePlayerSettingKeys {
     const val QUALITY = "quality"
@@ -566,6 +567,10 @@ class LivePlayerActivity : BaseActivity() {
         autoHideJob?.cancel()
         upQuickCard.release()
         resetBufferingOverlayState()
+        if (::binding.isInitialized) {
+            // detach 只 stop；直播页销毁时才释放弹幕渲染线程与缓存
+            binding.danmakuView.release()
+        }
         binding.playerView.player = null
         player?.setVideoSurface(null)
         ijkTextureSurface?.release()
@@ -2255,7 +2260,7 @@ class LivePlayerActivity : BaseActivity() {
         if (liveEntryReportedRoomId == roomId) return
         liveEntryReportedRoomId = roomId
         lifecycleScope.launch {
-            runCatching { BiliApi.liveRoomEntryAction(roomId) }
+            runSuspendCatching { BiliApi.liveRoomEntryAction(roomId) }
                 .onSuccess { AppLog.d("LiveReport", "entry ok room=$roomId") }
                 .onFailure { t ->
                     if (t is CancellationException) throw t

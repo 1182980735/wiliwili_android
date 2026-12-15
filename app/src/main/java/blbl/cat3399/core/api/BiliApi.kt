@@ -47,9 +47,11 @@ import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.net.PiliWebHeaders
 import blbl.cat3399.core.net.WebCookieMaintainer
 import blbl.cat3399.core.util.Format
+import blbl.cat3399.core.util.runSuspendCatching
 import blbl.cat3399.core.util.parseBangumiRedirectUrl
 import blbl.cat3399.proto.dm.DmSegMobileReply
 import blbl.cat3399.proto.dmview.DmWebViewReply
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -825,7 +827,7 @@ object BiliApi {
         val items = withContext(Dispatchers.Default) { parseHistoryEntries(list) }
         AppLog.i("History", "cursor max=$max viewAt=$viewAt raw=${list.length()} parsed=${items.size} next=${cursor != null}")
         if (items.isEmpty() && max <= 0L) {
-            runCatching { historyLegacyPage(ps = ps) }
+            runSuspendCatching { historyLegacyPage(ps = ps) }
                 .onSuccess { legacy ->
                     if (legacy.items.isNotEmpty()) {
                         AppLog.i("History", "cursor empty, legacy fallback count=${legacy.items.size}")
@@ -1163,7 +1165,7 @@ object BiliApi {
         val enriched = folders.toMutableList()
         for (idx in missingIndices) {
             val f = folders[idx]
-            val info = runCatching { favFolderInfo(f.mediaId) }.getOrNull()
+            val info = runSuspendCatching { favFolderInfo(f.mediaId) }.getOrNull()
             if (info != null && !info.coverUrl.isNullOrBlank()) {
                 enriched[idx] = f.copy(coverUrl = info.coverUrl)
             }
@@ -2305,6 +2307,7 @@ object BiliApi {
             }
             if (summary == null && outline.isEmpty()) null else AiSummary(statusCode, summary, outline)
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             AppLog.w(TAG, "ai summary failed cid=$safeCid", t)
             null
         }
@@ -3538,19 +3541,19 @@ object BiliApi {
 
     private suspend fun fetchArticleBlocks(cvid: Long): List<DynamicContentBlock> {
         if (cvid <= 0L) return emptyList()
-        return runCatching {
+        return runSuspendCatching {
             val url = "https://api.bilibili.com/x/article/view?id=$cvid"
             val json =
                 BiliClient.getJson(
                     url,
                     headers = mapOf("Referer" to "https://www.bilibili.com/read/cv$cvid"),
                 )
-            if (json.optInt("code", 0) != 0) return@runCatching emptyList()
-            val data = json.optJSONObject("data") ?: return@runCatching emptyList()
+            if (json.optInt("code", 0) != 0) return@runSuspendCatching emptyList()
+            val data = json.optJSONObject("data") ?: return@runSuspendCatching emptyList()
             val opusContent = data.optJSONObject("opus")?.optJSONObject("content")
             val opusBlocks = buildDynamicContentBlocks(opusContent ?: JSONObject())
-            if (opusBlocks.isNotEmpty()) return@runCatching opusBlocks
-            val content = data.optString("content", "").takeIf { it.isNotBlank() } ?: return@runCatching emptyList()
+            if (opusBlocks.isNotEmpty()) return@runSuspendCatching opusBlocks
+            val content = data.optString("content", "").takeIf { it.isNotBlank() } ?: return@runSuspendCatching emptyList()
             fun parseImageArray(key: String): List<String> =
                 data.optJSONArray(key)?.let { arr ->
                     buildList {

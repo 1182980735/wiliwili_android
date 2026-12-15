@@ -100,7 +100,9 @@ internal class CdnFailoverDataSource(
         val candidates = state.candidates
         if (candidates.isEmpty()) return false
         val nextPosition = originalSpec.position + bytesRead
-        val start = state.getPreferredIndex()
+        // preferredIndex 指向的就是刚刚读失败的那条线路；中途切换要直接从下一条开始，
+        // 否则第一轮只是原地重试失败线路，白白多等一次建连超时。
+        val start = (state.getPreferredIndex() + 1) % candidates.size
         closeQuietly()
         for (attempt in candidates.indices) {
             val idx = (start + attempt) % candidates.size

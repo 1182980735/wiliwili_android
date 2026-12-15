@@ -1,6 +1,7 @@
 package blbl.cat3399.core.api
 
 import blbl.cat3399.core.log.AppLog
+import blbl.cat3399.core.util.runSuspendCatching
 import blbl.cat3399.core.net.BiliClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -350,14 +351,14 @@ object MessageCenterApi {
     private suspend fun loadUserCards(mids: Set<Long>): Map<Long, JSONObject> {
         if (mids.isEmpty()) return emptyMap()
         return withContext(Dispatchers.IO) {
-            runCatching {
+            runSuspendCatching {
                 val uids = mids.take(50).joinToString(",")
                 val json =
                     BiliClient.getJson(
                         "https://api.vc.bilibili.com/account/v1/user/cards?uids=$uids",
                         headers = mapOf("Referer" to MSG_REFERER),
                     )
-                if (json.optInt("code", -1) != 0) return@runCatching emptyMap()
+                if (json.optInt("code", -1) != 0) return@runSuspendCatching emptyMap()
                 val arr = json.optJSONArray("data") ?: JSONArray()
                 val out = HashMap<Long, JSONObject>(arr.length())
                 for (i in 0 until arr.length()) {

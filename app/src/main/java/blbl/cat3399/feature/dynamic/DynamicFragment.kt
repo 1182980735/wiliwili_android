@@ -84,6 +84,7 @@ import java.io.FileOutputStream
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 /**
  * 动态页面Fragment，展示关注UP主的最新视频动态
@@ -595,7 +596,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 coroutineScope {
                     val recentUpdateDeferred =
                         async {
-                            runCatching { BiliApi.dynamicRecentUpdateUpMids() }
+                            runSuspendCatching { BiliApi.dynamicRecentUpdateUpMids() }
                                 .onFailure { AppLog.w("Dynamic", "load recent update up list failed", it) }
                                 .getOrElse { emptyList() }
                         }
@@ -1231,6 +1232,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 withContext(Dispatchers.IO) { saveImageBytes(context, bytes) }
                 AppToast.show(context, "图片已保存到相册")
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.w("Dynamic", "save image failed url=$url", t)
                 AppToast.show(context, "图片保存失败：${t.message ?: "未知错误"}")
             }

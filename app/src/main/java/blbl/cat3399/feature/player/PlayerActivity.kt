@@ -125,6 +125,7 @@ import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import blbl.cat3399.core.util.runSuspendCatching
 
 /**
  * 播放器Activity，负责视频播放的完整流程
@@ -158,6 +159,8 @@ class PlayerActivity : BaseActivity() {
 
     /** 播放器引擎实例 */
     internal var player: BlblPlayerEngine? = null
+    /** 本 Activity 注册到通知控制桥的引用；销毁时只清理自己注册的那一份 */
+    private var playbackControlController: PlaybackControlBridge.Controller? = null
     private var ijkRenderView: View? = null
     private var ijkTextureSurface: Surface? = null
     internal var pendingStartPositionMs: Long? = null
@@ -713,7 +716,7 @@ class PlayerActivity : BaseActivity() {
         if (shouldHeartbeat) trace?.log("report:heartbeat:enqueue", "sec=$progressSec type=$heartbeatType reason=$reason")
         BlblApp.launchIo {
             if (shouldHistory && aid != null) {
-                runCatching {
+                runSuspendCatching {
                     BiliApi.historyReport(aid = aid, cid = cid, progressSec = progressSec, platform = "android")
                 }.onSuccess {
                     trace?.log("report:history", "ok=1 sec=$progressSec reason=$reason")
@@ -722,7 +725,7 @@ class PlayerActivity : BaseActivity() {
                 }
             }
             if (shouldHeartbeat) {
-                runCatching {
+                runSuspendCatching {
                     BiliApi.webHeartbeat(
                         aid = aid,
                         bvid = currentBvid,
@@ -1237,7 +1240,7 @@ class PlayerActivity : BaseActivity() {
         lifecycleScope.launch {
             val countText =
                 withContext(Dispatchers.IO) {
-                    runCatching {
+                    runSuspendCatching {
                         BiliApi.videoOnlineStatus(bvid = bvid, cid = cid).displayCountText()
                     }.getOrDefault("-")
                 }
@@ -1416,6 +1419,7 @@ class PlayerActivity : BaseActivity() {
                 val playable = pickPlayable(stream, constraints)
                 PlayFetchResult(stream = stream, playable = playable)
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.e("Player", "risk-control try_look fallback failed reason=$reason context: $riskContext", t)
                 throw BiliApiException(apiCode = -352, apiMessage = failureMessage)
             }
@@ -1433,6 +1437,7 @@ class PlayerActivity : BaseActivity() {
                     tryLook = false,
                 )
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 val e = t as? BiliApiException
                 if (e != null && isRiskControl(e)) {
                     logPlayUrlRiskException(
@@ -1931,7 +1936,7 @@ class PlayerActivity : BaseActivity() {
                 s.isActive = true
                 mediaSession = s
             }
-        PlaybackControlBridge.controller =
+        val controller =
             object : PlaybackControlBridge.Controller {
                 override fun togglePlayback() {
                     runOnUiThread {
@@ -1947,6 +1952,8 @@ class PlayerActivity : BaseActivity() {
                     }
                 }
             }
+        playbackControlController = controller
+        PlaybackControlBridge.controller = controller
         updatePlaybackSession(session)
     }
 
@@ -2003,7 +2010,7 @@ class PlayerActivity : BaseActivity() {
         chapterLoadJob?.cancel()
         chapterLoadJob =
             lifecycleScope.launch {
-                val info = runCatching { BiliApi.videoPlayerInfo(bvid = safeBvid, cid = cid) }.getOrNull()
+                val info = runSuspendCatching { BiliApi.videoPlayerInfo(bvid = safeBvid, cid = cid) }.getOrNull()
                 if (info == null) return@launch
                 videoChapters = info.chapters
                 (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.let { refreshSettings(it) }
@@ -2252,6 +2259,10 @@ class PlayerActivity : BaseActivity() {
         partsListLoadMoreCallbacks.clear()
         loadJob?.cancel()
         cancelDanmakuLoading(reason = "destroy")
+        if (::binding.isInitialized) {
+            // 弹幕视图 detach 时只 stop；页面真正销毁才释放它的渲染线程与缓存
+            binding.danmakuView.release()
+        }
         loadJob = null
         dismissAutoResumeHint()
         stopReportProgressLoop(flush = false, reason = "destroy")
@@ -2281,7 +2292,11 @@ class PlayerActivity : BaseActivity() {
             exitTraceLog("lifecycle:onDestroy:beforeSuper", "totalCost=${totalCostMs}ms")
         }
         unregisterExitNavCallbacks(reason = "destroy")
-        PlaybackControlBridge.controller = null
+        // 新旧播放器实例生命周期交叠时，旧实例的 onDestroy 不能清掉新实例注册的 controller
+        if (PlaybackControlBridge.controller === playbackControlController) {
+            PlaybackControlBridge.controller = null
+        }
+        playbackControlController = null
         PlaybackNotificationService.stop(this)
         screenKeepAliveJob?.cancel()
         screenKeepAliveJob = null
@@ -2680,7 +2695,7 @@ class PlayerActivity : BaseActivity() {
         var anyOk = false
 
         if (shouldHistory && aid != null) {
-            runCatching {
+            runSuspendCatching {
                 BiliApi.historyReport(aid = aid, cid = cid, progressSec = progressSec, platform = "android")
             }.onSuccess {
                 anyOk = true
@@ -2691,7 +2706,7 @@ class PlayerActivity : BaseActivity() {
         }
 
         if (shouldHeartbeat) {
-            runCatching {
+            runSuspendCatching {
                 BiliApi.webHeartbeat(
                     aid = aid,
                     bvid = currentBvid,
@@ -3594,6 +3609,7 @@ class PlayerActivity : BaseActivity() {
                 (engine as? ExoPlayerEngine)?.exoPlayer?.let { applySubtitleEnabled(it) }
                 engine.playWhenReady = autoPlay
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.e("Player", "reloadStream failed", t)
                 if (!handlePlayUrlErrorIfNeeded(t)) {
                     AppToast.show(this@PlayerActivity, "切换失败：${t.message}")
@@ -3624,7 +3640,7 @@ class PlayerActivity : BaseActivity() {
         cid: Long,
         trace: PlaybackTrace? = null,
     ): MediaItem.SubtitleConfiguration? {
-        val subtitleJson = runCatching { BiliClient.getJson(item.url) }.getOrNull() ?: return null
+        val subtitleJson = runSuspendCatching { BiliClient.getJson(item.url) }.getOrNull() ?: return null
         val body = subtitleJson.optJSONArray("body") ?: subtitleJson.optJSONObject("data")?.optJSONArray("body") ?: return null
 
         val vtt = buildWebVtt(body)
@@ -3650,7 +3666,7 @@ class PlayerActivity : BaseActivity() {
         trace: PlaybackTrace?,
     ): List<SubtitleItem> {
         trace?.log("subtitle:videoPlayerInfo:start")
-        val playerInfo = runCatching { BiliApi.videoPlayerInfo(bvid = bvid, cid = cid) }.getOrNull()
+        val playerInfo = runSuspendCatching { BiliApi.videoPlayerInfo(bvid = bvid, cid = cid) }.getOrNull()
         trace?.log("subtitle:videoPlayerInfo:done", "ok=${playerInfo != null} chapters=${playerInfo?.chapters?.size ?: 0}")
         videoChapters = playerInfo?.chapters.orEmpty()
         val playerSubtitles = playerInfo?.subtitles.orEmpty()
@@ -3659,7 +3675,7 @@ class PlayerActivity : BaseActivity() {
             if (safeAid != null) {
                 trace?.log("subtitle:dmView:start", "aid=$safeAid cid=$cid")
                 val dmSubtitles =
-                    runCatching { BiliApi.dmViewSubtitles(aid = safeAid, cid = cid) }
+                    runSuspendCatching { BiliApi.dmViewSubtitles(aid = safeAid, cid = cid) }
                         .onFailure { AppLog.w("Player", "dmView subtitle failed aid=$safeAid cid=$cid", it) }
                         .getOrDefault(emptyList())
                 trace?.log("subtitle:dmView:done", "count=${dmSubtitles.size}")
@@ -3714,7 +3730,7 @@ class PlayerActivity : BaseActivity() {
             }
             val dmView = if (followBili && hasSess) {
                 val t0 = SystemClock.elapsedRealtime()
-                runCatching { BiliApi.dmWebView(cid, aid) }
+                runSuspendCatching { BiliApi.dmWebView(cid, aid) }
                     .onFailure { AppLog.w("Player", "dmWebView failed", it) }
                     .getOrNull()
                     .also {
@@ -3726,7 +3742,7 @@ class PlayerActivity : BaseActivity() {
             }
             val userFilter = if (followBili && hasSess) {
                 val t0 = SystemClock.elapsedRealtime()
-                runCatching { BiliApi.dmFilterUser() }
+                runSuspendCatching { BiliApi.dmFilterUser() }
                     .onFailure { AppLog.w("Player", "dmFilterUser failed", it) }
                     .getOrNull()
                     .also {
@@ -3911,7 +3927,7 @@ class PlayerActivity : BaseActivity() {
                 try {
                     for (seg in requestSegments) {
                         val t0 = SystemClock.elapsedRealtime()
-                        val list = runCatching { BiliApi.dmSeg(requestCid, seg) }.getOrNull()
+                        val list = runSuspendCatching { BiliApi.dmSeg(requestCid, seg) }.getOrNull()
                         val cost = SystemClock.elapsedRealtime() - t0
                         if (list == null) {
                             if (debugEnabled) AppLog.d("Player", "danmaku seg=$seg fetch failed cost=${cost}ms")
@@ -4101,6 +4117,7 @@ class PlayerActivity : BaseActivity() {
                 } catch (e: CancellationException) {
                     popup?.dismiss()
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("Player", "enqueue download failed", t)
                     popup?.dismiss()
                     AppToast.showLong(this@PlayerActivity, "下载失败：${t.message ?: "未知错误"}")
@@ -4148,6 +4165,7 @@ class PlayerActivity : BaseActivity() {
                             DownloadService.enqueue(this@PlayerActivity, request)
                             succeeded++
                         } catch (t: Throwable) {
+                            if (t is kotlinx.coroutines.CancellationException) throw t
                             failed++
                             AppLog.w("Player", "batch resolve failed bvid=${item.bvid} cid=$cid", t)
                         }

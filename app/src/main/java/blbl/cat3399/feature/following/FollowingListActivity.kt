@@ -29,6 +29,7 @@ import blbl.cat3399.databinding.ActivityFollowingListBinding
 import blbl.cat3399.feature.login.QrLoginActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 class FollowingListActivity : BaseActivity() {
     private lateinit var binding: ActivityFollowingListBinding
@@ -452,7 +453,7 @@ class FollowingListActivity : BaseActivity() {
 
     private suspend fun ensureUserMid(): Long? {
         if (vmid > 0) return vmid
-        return runCatching {
+        return runSuspendCatching {
             val nav = BiliApi.nav()
             val data = nav.optJSONObject("data")
             val isLogin = data?.optBoolean("isLogin") ?: false

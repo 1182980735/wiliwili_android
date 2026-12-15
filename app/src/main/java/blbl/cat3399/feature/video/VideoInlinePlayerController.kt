@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal class VideoInlinePlayerController(
     private val activity: BaseActivity,
@@ -784,7 +785,7 @@ internal class VideoInlinePlayerController(
             if (now - lastReportAtMs < 14_000L) return
             if (progressSec == lastReportedProgressSec) return
         }
-        runCatching {
+        runSuspendCatching {
             BiliApi.historyReport(aid = aid, cid = cid, progressSec = progressSec, platform = "android")
         }.onSuccess {
             lastReportAtMs = now
@@ -800,7 +801,7 @@ internal class VideoInlinePlayerController(
         val cid = lastCid?.takeIf { it > 0L } ?: return
         val position = engine?.currentPosition?.coerceAtLeast(0L) ?: return
         scope.launch {
-            runCatching {
+            runSuspendCatching {
                 BiliApi.historyReport(
                     aid = aid,
                     cid = cid,
@@ -831,7 +832,7 @@ internal class VideoInlinePlayerController(
                 val shield = buildInlineDanmakuShield()
                 val all = ArrayList<Danmaku>()
                 for (segment in 1..segmentCount) {
-                    runCatching { BiliApi.dmSeg(cid, segment) }.getOrNull()?.let { list ->
+                    runSuspendCatching { BiliApi.dmSeg(cid, segment) }.getOrNull()?.let { list ->
                         all.addAll(if (shield == null) list else list.filter(shield::allow))
                     }
                 }

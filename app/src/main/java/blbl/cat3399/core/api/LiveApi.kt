@@ -4,6 +4,7 @@ import blbl.cat3399.core.model.LiveAreaParent
 import blbl.cat3399.core.model.LiveRoomCard
 import blbl.cat3399.core.model.LiveSuperChat
 import blbl.cat3399.core.net.BiliClient
+import blbl.cat3399.core.util.runSuspendCatching
 import blbl.cat3399.core.net.WebCookieMaintainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,7 +103,7 @@ internal object LiveApi {
      */
     suspend fun liveRecommend(page: Int = 1): List<LiveRoomCard> {
         val p = page.coerceAtLeast(1)
-        val listFromIndex = runCatching { liveRecommendFromIndex(page = p) }.getOrNull()
+        val listFromIndex = runSuspendCatching { liveRecommendFromIndex(page = p) }.getOrNull()
         if (!listFromIndex.isNullOrEmpty()) return listFromIndex
         return liveRecommendFromWebMain(page = p)
     }

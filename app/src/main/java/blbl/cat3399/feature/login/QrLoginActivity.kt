@@ -139,6 +139,7 @@ class QrLoginActivity : BaseActivity() {
                 binding.tvStatus.text = "请使用哔哩哔哩 App 扫码并确认登录"
                 pollJob = poll(authCode)
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.e("QrLogin", "generate failed", t)
                 binding.tvStatus.text = "申请二维码失败：${t.message}"
                 binding.tvDebug.text = "gen err=${t.javaClass.simpleName}"
@@ -249,6 +250,7 @@ class QrLoginActivity : BaseActivity() {
                         else -> binding.tvStatus.text = "状态：$code $msg"
                     }
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("QrLogin", "poll failed", t)
                     binding.tvStatus.text = "轮询失败：${t.message}"
                     binding.tvDebug.text = "poll err=${t.javaClass.simpleName}"

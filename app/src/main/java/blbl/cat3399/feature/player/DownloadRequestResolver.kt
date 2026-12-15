@@ -10,6 +10,7 @@ import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import java.io.IOException
 import java.util.UUID
+import blbl.cat3399.core.util.runSuspendCatching
 
 /**
  * 下载任务地址解析器（不依赖播放器界面）。
@@ -80,7 +81,7 @@ internal object DownloadRequestResolver {
         val primary = BiliApi.playUrl(request(tryLook = false))
         if (primary.hasPlayableStream()) return primary
         AppLog.w(TAG, "primary stream empty, retry with try_look bvid=$bvid cid=$cid")
-        return runCatching { BiliApi.playUrl(request(tryLook = true)) }.getOrDefault(primary)
+        return runSuspendCatching { BiliApi.playUrl(request(tryLook = true)) }.getOrDefault(primary)
     }
 
     private fun pickAudioTrack(audios: List<AudioTrack>): AudioTrack {

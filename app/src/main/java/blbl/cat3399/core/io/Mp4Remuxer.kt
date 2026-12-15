@@ -60,6 +60,7 @@ internal object Mp4Remuxer {
             muxer.stop()
             outputFile.length() > 0L
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             AppLog.w(TAG, "merge failed: ${t.message}", t)
             false
         } finally {

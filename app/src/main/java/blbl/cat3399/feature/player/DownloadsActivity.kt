@@ -190,6 +190,7 @@ class DownloadsActivity : BaseActivity() {
                 } catch (e: CancellationException) {
                     popup?.dismiss()
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.w("Downloads", "retry failed", t)
                     popup?.dismiss()
                     AppToast.showLong(this@DownloadsActivity, "重试失败：${t.message ?: "未知错误"}")

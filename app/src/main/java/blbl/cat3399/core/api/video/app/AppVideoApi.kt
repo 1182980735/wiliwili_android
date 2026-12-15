@@ -9,6 +9,7 @@ import blbl.cat3399.core.api.BiliApiCapability
 import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.api.BiliApiSource
 import blbl.cat3399.core.api.video.ArchiveRelatedPage
+import blbl.cat3399.core.util.runSuspendCatching
 import blbl.cat3399.core.api.video.ArchiveRelatedRequest
 import blbl.cat3399.core.api.video.UgcSeasonArchivesPage
 import blbl.cat3399.core.api.video.UgcSeasonArchivesRequest
@@ -132,7 +133,7 @@ internal class AppVideoApi(
                 codecTypes
                     .map { codecType ->
                         async {
-                            runCatching { block(codecType) }
+                            runSuspendCatching { block(codecType) }
                         }
                     }
                     .awaitAll()

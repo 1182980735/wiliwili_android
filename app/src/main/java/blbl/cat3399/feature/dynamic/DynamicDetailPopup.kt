@@ -29,6 +29,7 @@ import blbl.cat3399.feature.comment.showCommentComposer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import blbl.cat3399.core.util.runSuspendCatching
 
 internal data class DynamicCommentUi(
     val rpid: Long,
@@ -650,7 +651,7 @@ internal fun showDynamicDetailPopup(
                     resolvedOid = article.aid
                     resolvedType = 1
                 } else if (bvid != null) {
-                    val aid = runCatching { BiliApi.videoDetail(bvid).aid }.getOrNull()?.takeIf { it > 0L }
+                    val aid = runSuspendCatching { BiliApi.videoDetail(bvid).aid }.getOrNull()?.takeIf { it > 0L }
                     if (aid != null) {
                         resolvedOid = aid
                         resolvedType = 1

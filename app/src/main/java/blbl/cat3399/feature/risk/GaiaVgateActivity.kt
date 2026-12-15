@@ -95,6 +95,7 @@ class GaiaVgateActivity : BaseActivity() {
                     null,
                 )
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 AppLog.e("GaiaVgate", "register failed $registerContext", t)
                 status.text = "申请失败：${t.message}"
             }
@@ -135,6 +136,7 @@ class GaiaVgateActivity : BaseActivity() {
                     setResult(RESULT_OK, out)
                     finish()
                 } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
                     AppLog.e("GaiaVgate", "validate failed token=${token.take(8)}", t)
                     status.text = "提交失败：${t.message}"
                 }
