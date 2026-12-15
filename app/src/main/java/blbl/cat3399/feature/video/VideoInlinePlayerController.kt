@@ -148,7 +148,11 @@ internal class VideoInlinePlayerController(
             if (autoPlay) engine?.play()
             return
         }
-        val useIjkPrimary = BiliClient.prefs.playerEngineKind == AppPrefs.PLAYER_ENGINE_IJK
+        // 没有硬件 AVC 解码器（模拟器/老设备）时，ExoPlayer 只能退到平台软解 c2.android.avc.decoder，
+        // 部分 H.264 流会在该软解上绿屏并卡死；内嵌播放直接使用 Ijk 的 FFmpeg 软解，避免进坑。
+        val useIjkPrimary =
+            BiliClient.prefs.playerEngineKind == AppPrefs.PLAYER_ENGINE_IJK ||
+                !InlinePlaybackQualityPolicy.detect().hasHardwareAvcDecoder
         usingIjkFallback = useIjkPrimary
         if (useIjkPrimary) ensureIjkEngine() else ensureExoEngine()
         attachViews()
@@ -291,10 +295,20 @@ internal class VideoInlinePlayerController(
             return
         }
         if (player.isPlaying) {
+            lastAutoPlay = false
+            watchdogJob?.cancel()
+            watchdogJob = null
+            stallRetryJob?.cancel()
+            stallRetryJob = null
             player.pause()
             reportInlineProgressNow("pause_toggle")
         } else {
+            lastAutoPlay = true
+            lastPlaybackAdvanceAtMs = SystemClock.elapsedRealtime()
             player.play()
+            // 暂停态 prepare 不会出首帧，因此当时没有首帧看门狗；
+            // 用户点播放后必须补挂，否则解码器卡在首帧时既不渲染也不触发卡顿检测。
+            if (firstFrameRendered.not()) scheduleFirstFrameRetry(true)
         }
         updateProgress()
     }
@@ -360,6 +374,11 @@ internal class VideoInlinePlayerController(
     }
 
     fun pause() {
+        lastAutoPlay = false
+        watchdogJob?.cancel()
+        watchdogJob = null
+        stallRetryJob?.cancel()
+        stallRetryJob = null
         engine?.pause()
         reportInlineProgressNow("pause")
         activity.window?.decorView?.removeCallbacks(progressRunnable)
@@ -408,8 +427,20 @@ internal class VideoInlinePlayerController(
         }
         val playWhenReady = pendingExternalPlayWhenReady
         if (playWhenReady != null) {
-            player.playWhenReady = playWhenReady
-            if (playWhenReady) player.play() else player.pause()
+            lastAutoPlay = playWhenReady
+            if (playWhenReady) {
+                lastPlaybackAdvanceAtMs = SystemClock.elapsedRealtime()
+                player.playWhenReady = true
+                player.play()
+                if (firstFrameRendered.not()) scheduleFirstFrameRetry(true)
+            } else {
+                watchdogJob?.cancel()
+                watchdogJob = null
+                stallRetryJob?.cancel()
+                stallRetryJob = null
+                player.playWhenReady = false
+                player.pause()
+            }
             pendingExternalPlayWhenReady = null
         }
         if (position != null) updateProgress()
@@ -468,6 +499,24 @@ internal class VideoInlinePlayerController(
                     initializationDurationMs: Long,
                 ) {
                     actualDecoderName = decoderName
+                    // 部分设备（模拟器伪装成真机、或硬件解码器不支持当前流而回退）声明有硬件解码器，
+                    // ExoPlayer 实际却落到 c2.android.avc.decoder 等平台软解，这类软解会绿屏/卡死。
+                    // 确认实际解码器是软件实现后立即切 Ijk，不等卡顿发生。
+                    if (usingIjkFallback.not() &&
+                        decoderName.isNotBlank() &&
+                        !InlinePlaybackQualityPolicy.isHardwareDecoderName(decoderName)
+                    ) {
+                        val from = engine as? ExoPlayerEngine
+                        if (from != null) {
+                            // 不在 ExoPlayer 回调栈里直接 release 引擎，post 到下一帧执行
+                            activity.window?.decorView?.post {
+                                if (engine === from && usingIjkFallback.not()) {
+                                    AppLog.w("InlinePlayer", "ExoPlayer uses software decoder=$decoderName, switch to IjkPlayer")
+                                    switchToIjkFallback(from)
+                                }
+                            }
+                        }
+                    }
                 }
             },
         )
@@ -532,13 +581,23 @@ internal class VideoInlinePlayerController(
     }
 
     private fun switchToIjkFallback(from: ExoPlayerEngine) {
-        if (usingIjkFallback) return
-        val playable = currentPlayable as? Playable.Dash ?: return
+        if (usingIjkFallback || engine !== from) return
+        val playable = currentPlayable ?: return
         val cid = lastCid?.takeIf { it > 0L } ?: return
         val position = from.currentPosition.coerceAtLeast(0L)
+        val autoPlay = from.playWhenReady || from.isPlaying || lastAutoPlay
         usingIjkFallback = true
-        AppLog.w("InlinePlayer", "switch to IjkPlayer fallback position=$position")
-        AppToast.show(activity, "硬解异常，切换 IjkPlayer 软解")
+        lastAutoPlay = autoPlay
+        watchdogJob?.cancel()
+        watchdogJob = null
+        stallRetryJob?.cancel()
+        stallRetryJob = null
+        firstFrameRendered = false
+        AppLog.w(
+            "InlinePlayer",
+            "switch to IjkPlayer fallback position=$position autoPlay=$autoPlay decoder=${actualDecoderName ?: "unknown"}",
+        )
+        AppToast.show(activity, "播放解码异常，已切换 IjkPlayer 软解")
         releaseActiveEngine()
         val ijk = ensureIjkEngine()
         attachViews()
@@ -552,13 +611,15 @@ internal class VideoInlinePlayerController(
             ),
         )
         ijk.prepare()
-        ijk.playWhenReady = lastAutoPlay
-        if (lastAutoPlay) ijk.play()
+        ijk.playWhenReady = autoPlay
+        if (autoPlay) ijk.play()
         preparedCid = cid
         lastPlaybackPositionMs = position
         lastPlaybackAdvanceAtMs = SystemClock.elapsedRealtime()
         stallRetryCount = 0
         scheduleProgress()
+        // 兜底引擎也要有首帧看门狗：否则 Ijk 若首帧失败会停住没有任何恢复
+        scheduleFirstFrameRetry(autoPlay)
     }
 
     private fun releaseActiveEngine() {
@@ -573,6 +634,11 @@ internal class VideoInlinePlayerController(
     private fun restartCurrentPlayable(position: Long, autoPlay: Boolean) {
         val playable = currentPlayable ?: return
         val activeEngine = engine ?: return
+        lastAutoPlay = autoPlay
+        // 重启等于重新等首帧：不复位的话 scheduleFirstFrameRetry 会把旧的 true 当成已出帧直接返回，
+        // 后续卡顿检测/升级 Ijk 兜底也永远不再触发。
+        firstFrameRendered = false
+        attachedViews?.loading?.visibility = View.VISIBLE
         activeEngine.setSource(
             PlaybackSource.Vod(
                 playable = playable,
@@ -590,6 +656,13 @@ internal class VideoInlinePlayerController(
     }
 
     private fun scheduleFirstFrameRetry(autoPlay: Boolean) {
+        if (!autoPlay) {
+            // 暂停状态不会渲染首帧（尤其 Ijk 不会回 RENDERING_START），
+            // 此时挂首帧看门狗会把引擎每 8 秒重启一次，永远卡在暂停。
+            watchdogJob?.cancel()
+            watchdogJob = null
+            return
+        }
         watchdogJob?.cancel()
         watchdogJob =
             scope.launch {
@@ -749,13 +822,21 @@ internal class VideoInlinePlayerController(
             scope.launch {
                 delay(800L)
                 if (engine !== activeEngine) return@launch
-                AppLog.w("InlinePlayer", "playback stalled position=$position retry=$stallRetryCount engine=${activeEngine.kind}")
-                if (activeEngine is ExoPlayerEngine && stallRetryCount >= 2 && usingIjkFallback.not()) {
+                AppLog.w(
+                    "InlinePlayer",
+                    "playback stalled position=$position retry=$stallRetryCount engine=${activeEngine.kind} " +
+                        "decoder=${actualDecoderName ?: "unknown"} hwAvc=$lastHasHardwareAvc",
+                )
+                // ExoPlayer 已经出过首帧后卡顿，原地重启同一个解码器大概率再次卡死
+                // （软解绿屏、伪硬件解码器）。首次卡顿就直接切 Ijk 兜底，不再浪费一次重启。
+                if (activeEngine is ExoPlayerEngine && usingIjkFallback.not()) {
                     switchToIjkFallback(activeEngine)
                     return@launch
                 }
-                restartCurrentPlayable(position, lastAutoPlay)
-                scheduleFirstFrameRetry(lastAutoPlay)
+                val autoPlay = activeEngine.playWhenReady || activeEngine.isPlaying
+                lastAutoPlay = autoPlay
+                restartCurrentPlayable(position, autoPlay)
+                scheduleFirstFrameRetry(autoPlay)
             }
     }
 
