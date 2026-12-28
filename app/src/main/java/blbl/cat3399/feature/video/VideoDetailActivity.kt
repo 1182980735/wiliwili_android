@@ -811,7 +811,8 @@ class VideoDetailActivity : BaseActivity() {
                         KeyEvent.KEYCODE_Y,
                         KeyEvent.KEYCODE_BUTTON_Y,
                         -> {
-                            inlinePlayerController?.toggleOsd()
+                            // 手柄 Y：窗口化（详情页内嵌播放）↔ 全屏播放器
+                            playCurrentFromHeader()
                             return true
                         }
                         KeyEvent.KEYCODE_BUTTON_SELECT -> {

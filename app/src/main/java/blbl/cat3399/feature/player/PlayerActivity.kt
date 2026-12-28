@@ -1671,6 +1671,20 @@ class PlayerActivity : BaseActivity() {
 
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
 
+        if (keyCode == KeyEvent.KEYCODE_Y || keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
+            // 手柄 Y：全屏 ↔ 窗口化。全屏页按 Y 退出回视频详情页的内嵌窗口，
+            // finish() 会把当前进度与播放状态回传给详情页继续播放。
+            if (!isSidePanelVisible() && !isBottomCardPanelVisible()) {
+                if (event.repeatCount == 0) {
+                    AppLog.i("Player", "toggle windowed via Y key")
+                    finishOnBackKeyUp = false
+                    trace?.log("activity:finish", "via=y_windowed")
+                    finish()
+                }
+                return true
+            }
+        }
+
         when (keyCode) {
             KeyEvent.KEYCODE_MENU,
             KeyEvent.KEYCODE_SETTINGS,
