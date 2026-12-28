@@ -569,10 +569,10 @@ internal fun PlayerActivity.startPlayback(
                 (engine as? ExoPlayerEngine)?.exoPlayer?.let { applySubtitleEnabled(it) }
 
                 trace?.log("player:setSource:start", "kind=${engine.kind.prefValue}")
+                // IjkPlayer 引擎对 Progressive / VideoOnly 走单 URL 直连（setDataSource(url)），
+                // 不再因非 DASH 直接拒绝：用户手动切内核或卡顿兜底到 Ijk 时都要能播。
                 if (engine.kind == PlayerEngineKind.IjkPlayer && playable !is Playable.Dash) {
-                    startupJobs.forEach { it.cancel() }
-                    AppToast.showLong(this@startPlayback, "IjkPlayer 内核仅支持 DASH（音视频分离）流，请切回 ExoPlayer")
-                    return@launch
+                    AppLog.i("Player", "IjkPlayer plays non-DASH source kind=${playable.javaClass.simpleName}")
                 }
                 when (playable) {
                     is Playable.Dash -> {
@@ -630,6 +630,7 @@ internal fun PlayerActivity.startPlayback(
                 trace?.log("player:setSource:done")
                 schedulePlayUrlAutoRefresh(playable, reason = "start_playback")
                 trace?.log("player:prepare")
+                resetPlaybackRecoveryForNewSource()
                 engine.prepare()
                 trace?.log("player:playWhenReady")
                 engine.playWhenReady = pendingPlayWhenReady ?: true

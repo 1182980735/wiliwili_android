@@ -683,7 +683,7 @@ private fun PlayerActivity.showSleepTimerDialog() {
     }
 }
 
-private fun PlayerActivity.restartForEngineSwitch(picked: PlayerEngineKind) {
+internal fun PlayerActivity.restartForEngineSwitch(picked: PlayerEngineKind) {
     val engine = player ?: return
 
     val resumePosMs = engine.currentPosition.coerceAtLeast(0L)

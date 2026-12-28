@@ -213,6 +213,8 @@ class PlayerActivity : BaseActivity() {
         )
     }
     private var stallRecoveryJob: Job? = null
+    private var firstFrameWatchJob: Job? = null
+    private var firstFrameRenderedForRecovery: Boolean = false
     private var stallRecoveryAttempt: Int = 0
     private var stallRecoveryLastAtMs: Long = 0L
     private var networkRecoveryAttempt: Int = 0
@@ -1067,7 +1069,10 @@ class PlayerActivity : BaseActivity() {
                         bufferingOverlayController.onBufferingStarted(
                             resetSpeedSample = debug.lastPlaybackState != Player.STATE_BUFFERING,
                         )
-                        if (engine.playWhenReady) scheduleStallRecovery(engine)
+                        if (engine.playWhenReady) {
+                            scheduleStallRecovery(engine)
+                            if (!firstFrameRenderedForRecovery) scheduleFirstFrameWatch(engine)
+                        }
                     } else {
                         cancelStallRecovery()
                         resetBufferingOverlayState()
@@ -1114,6 +1119,8 @@ class PlayerActivity : BaseActivity() {
 
                 override fun onRenderedFirstFrame() {
                     if (engine.kind != PlayerEngineKind.IjkPlayer) return
+                    cancelFirstFrameWatch()
+                    firstFrameRenderedForRecovery = true
                     if (traceFirstFrameLogged) return
                     traceFirstFrameLogged = true
                     trace?.log("ijk:firstFrame", "pos=${engine.currentPosition}ms")
@@ -1157,6 +1164,8 @@ class PlayerActivity : BaseActivity() {
             override fun onRenderedFirstFrame(eventTime: EventTime, output: Any, renderTimeMs: Long) {
                 stallRecoveryAttempt = 0
                 networkRecoveryAttempt = 0
+                cancelFirstFrameWatch()
+                firstFrameRenderedForRecovery = true
                 if (traceFirstFrameLogged) return
                 traceFirstFrameLogged = true
                 trace?.log("exo:firstFrame", "pos=${engine.currentPosition}ms")
@@ -2929,6 +2938,38 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
+    private fun cancelFirstFrameWatch() {
+        firstFrameWatchJob?.cancel()
+        firstFrameWatchJob = null
+    }
+
+    /**
+     * 首帧看门狗：开始播放后 [PlaybackRecoveryPolicy.FIRST_FRAME_TIMEOUT_MS] 仍无首帧，
+     * 且当前是 ExoPlayer（未用 Ijk 兜底）→ 切 Ijk 软解；否则重载地址一次。
+     */
+    private fun scheduleFirstFrameWatch(engine: BlblPlayerEngine) {
+        if (exitCleanupRequested) return
+        if (!engine.playWhenReady) return
+        cancelFirstFrameWatch()
+        firstFrameRenderedForRecovery = false
+        firstFrameWatchJob = lifecycleScope.launch {
+            delay(PlaybackRecoveryPolicy.FIRST_FRAME_TIMEOUT_MS)
+            if (player !== engine) return@launch
+            val isExo = engine is ExoPlayerEngine
+            val usingIjk = engine.kind == PlayerEngineKind.IjkPlayer || !isExo
+            if (!PlaybackRecoveryPolicy.shouldSwitchOnFirstFrameTimeout(
+                    firstFrameRendered = firstFrameRenderedForRecovery,
+                    isExo = isExo,
+                    usingIjkFallback = usingIjk,
+                )
+            ) return@launch
+            if (!IjkPlayerPlugin.isInstalled(this@PlayerActivity)) return@launch
+            AppLog.w("Player", "first frame timeout on ExoPlayer, switch to IjkPlayer fallback pos=${engine.currentPosition}ms")
+            AppToast.show(this@PlayerActivity, "首帧加载超时，已切换 IjkPlayer 软解")
+            restartForEngineSwitch(PlayerEngineKind.IjkPlayer)
+        }
+    }
+
     private fun scheduleStallRecovery(engine: BlblPlayerEngine) {
         if (exitCleanupRequested) return
         if (engine.playWhenReady.not()) return
@@ -2941,8 +2982,20 @@ class PlayerActivity : BaseActivity() {
             if (engine.playWhenReady.not()) return@launch
             if (engine.currentPosition > startPos + STALL_RECOVERY_PROGRESS_MS) return@launch
             val now = SystemClock.elapsedRealtime()
-            if (now - stallRecoveryLastAtMs < STALL_RECOVERY_MIN_INTERVAL_MS) return@launch
-            if (stallRecoveryAttempt >= MAX_NETWORK_RECOVERY_ATTEMPTS) {
+            val isExo = engine is ExoPlayerEngine
+            val usingIjk = engine.kind == PlayerEngineKind.IjkPlayer || !isExo
+            // 统一恢复策略：Exo 已出帧后卡顿，首次卡顿即切 Ijk 兜底（同一解码器重启大概率再次卡死）
+            if (PlaybackRecoveryPolicy.nextActionOnStall(isExo = isExo, usingIjkFallback = usingIjk, retryCount = stallRecoveryAttempt) == StallAction.SwitchToIjk &&
+                IjkPlayerPlugin.isInstalled(this@PlayerActivity)
+            ) {
+                trace?.log("player:stallRecovery", "switchToIjk pos=${engine.currentPosition}ms")
+                AppLog.w("Player", "playback stalled on ExoPlayer, switch to IjkPlayer fallback pos=${engine.currentPosition}ms")
+                AppToast.show(this@PlayerActivity, "播放解码异常，已切换 IjkPlayer 软解")
+                restartForEngineSwitch(PlayerEngineKind.IjkPlayer)
+                return@launch
+            }
+            if (now - stallRecoveryLastAtMs < PlaybackRecoveryPolicy.RELOAD_MIN_INTERVAL_MS) return@launch
+            if (stallRecoveryAttempt >= PlaybackRecoveryPolicy.MAX_RELOAD_ATTEMPTS) {
                 AppToast.showLong(this@PlayerActivity, "网络不稳定，播放持续卡顿")
                 return@launch
             }
@@ -3504,6 +3557,12 @@ class PlayerActivity : BaseActivity() {
         return DefaultMediaSourceFactory(DefaultDataSource.Factory(this, factory)).createMediaSource(item)
     }
 
+    /** 重新设置播放源前重置首帧恢复状态，让看门狗重新计时 */
+    internal fun resetPlaybackRecoveryForNewSource() {
+        cancelFirstFrameWatch()
+        firstFrameRenderedForRecovery = false
+    }
+
     internal fun reloadStream(
         keepPosition: Boolean,
         resetConstraints: Boolean = true,
@@ -3558,9 +3617,9 @@ class PlayerActivity : BaseActivity() {
                 lastAvailableQns = parseDashVideoQnList(playStream)
                 lastAvailableAudioIds = parseDashAudioIdList(playStream, constraints = playbackConstraints)
                 logPlayUrlTrackSummary(source = "reload", stream = playStream, constraints = playbackConstraints)
+                // 同 StartPlayback：Ijk 对非 DASH 走单 URL 直连，不再拒绝
                 if (engine.kind == PlayerEngineKind.IjkPlayer && playable !is Playable.Dash) {
-                    AppToast.showLong(this@PlayerActivity, "IjkPlayer 内核仅支持 DASH（音视频分离）流，请切回 ExoPlayer")
-                    return@launch
+                    AppLog.i("Player", "IjkPlayer plays non-DASH source kind=${playable.javaClass.simpleName} reason=reload")
                 }
                 when (playable) {
                     is Playable.Dash -> {
@@ -3619,6 +3678,7 @@ class PlayerActivity : BaseActivity() {
                     "reload commit reason=$reason seekTarget=${if (keepPosition) pos else -1L} positionBeforePrepare=${engine.currentPosition} " +
                         "seamlessSource=${engine.isSeamlessQualitySource}",
                 )
+                resetPlaybackRecoveryForNewSource()
                 engine.prepare()
                 (engine as? ExoPlayerEngine)?.exoPlayer?.let { applySubtitleEnabled(it) }
                 engine.playWhenReady = autoPlay

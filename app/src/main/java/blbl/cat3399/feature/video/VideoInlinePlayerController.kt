@@ -37,6 +37,8 @@ import blbl.cat3399.feature.player.DashAudioKind
 import blbl.cat3399.feature.player.DashSegmentBase
 import blbl.cat3399.feature.player.DashTrackInfo
 import blbl.cat3399.feature.player.Playable
+import blbl.cat3399.feature.player.PlaybackRecoveryPolicy
+import blbl.cat3399.feature.player.StallAction
 import blbl.cat3399.feature.player.danmaku.DanmakuConfig
 import blbl.cat3399.feature.player.resolveInitialResumePosition
 import blbl.cat3399.feature.player.resumeCandidateOf
@@ -666,11 +668,17 @@ internal class VideoInlinePlayerController(
         watchdogJob?.cancel()
         watchdogJob =
             scope.launch {
-                delay(8_000L)
+                delay(PlaybackRecoveryPolicy.FIRST_FRAME_TIMEOUT_MS)
                 if (firstFrameRendered) return@launch
                 val activeEngine = engine ?: return@launch
-                if (activeEngine is ExoPlayerEngine && usingIjkFallback.not()) {
-                    switchToIjkFallback(activeEngine)
+                val isExo = activeEngine is ExoPlayerEngine
+                if (PlaybackRecoveryPolicy.shouldSwitchOnFirstFrameTimeout(
+                        firstFrameRendered = firstFrameRendered,
+                        isExo = isExo,
+                        usingIjkFallback = usingIjkFallback,
+                    ) && isExo
+                ) {
+                    switchToIjkFallback(activeEngine as ExoPlayerEngine)
                 } else {
                     restartCurrentPlayable(activeEngine.currentPosition, autoPlay)
                     scheduleFirstFrameRetry(autoPlay)
@@ -796,15 +804,17 @@ internal class VideoInlinePlayerController(
         } else if (lastPlaybackAdvanceAtMs <= 0L) {
             lastPlaybackAdvanceAtMs = now
         }
-        val stallThresholdMs = 15_000L
         val stalled =
-            firstFrameRendered &&
-                preparedCid != null &&
+            preparedCid != null &&
                 playbackJob?.isActive != true &&
-                dragging.not() &&
-                player.playWhenReady &&
-                player.playbackState == Player.STATE_BUFFERING &&
-                now - lastPlaybackAdvanceAtMs >= stallThresholdMs
+                PlaybackRecoveryPolicy.isStalled(
+                    firstFrameRendered = firstFrameRendered,
+                    playbackState = player.playbackState,
+                    playWhenReady = player.playWhenReady,
+                    dragging = dragging,
+                    lastAdvanceAtMs = lastPlaybackAdvanceAtMs,
+                    nowMs = now,
+                )
         if (stalled) scheduleStallRetry()
         views.coverPlay.visibility = if (player.isPlaying) View.GONE else View.VISIBLE
         views.loading.visibility =
@@ -814,7 +824,7 @@ internal class VideoInlinePlayerController(
 
     private fun scheduleStallRetry() {
         if (stallRetryJob?.isActive == true) return
-        if (stallRetryCount >= 4) return
+        if (stallRetryCount >= PlaybackRecoveryPolicy.MAX_STALL_RETRIES) return
         val activeEngine = engine ?: return
         val position = activeEngine.currentPosition.coerceAtLeast(0L)
         stallRetryCount += 1
@@ -829,8 +839,14 @@ internal class VideoInlinePlayerController(
                 )
                 // ExoPlayer 已经出过首帧后卡顿，原地重启同一个解码器大概率再次卡死
                 // （软解绿屏、伪硬件解码器）。首次卡顿就直接切 Ijk 兜底，不再浪费一次重启。
-                if (activeEngine is ExoPlayerEngine && usingIjkFallback.not()) {
-                    switchToIjkFallback(activeEngine)
+                val isExo = activeEngine is ExoPlayerEngine
+                if (PlaybackRecoveryPolicy.nextActionOnStall(
+                        isExo = isExo,
+                        usingIjkFallback = usingIjkFallback,
+                        retryCount = stallRetryCount,
+                    ) == StallAction.SwitchToIjk && isExo
+                ) {
+                    switchToIjkFallback(activeEngine as ExoPlayerEngine)
                     return@launch
                 }
                 val autoPlay = activeEngine.playWhenReady || activeEngine.isPlaying
