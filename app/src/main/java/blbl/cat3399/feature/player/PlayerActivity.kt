@@ -212,12 +212,14 @@ class PlayerActivity : BaseActivity() {
             playbackStateProvider = { player?.playbackState },
         )
     }
-    private var stallRecoveryJob: Job? = null
-    private var firstFrameWatchJob: Job? = null
-    private var firstFrameRenderedForRecovery: Boolean = false
-    private var stallRecoveryAttempt: Int = 0
-    private var stallRecoveryLastAtMs: Long = 0L
-    private var networkRecoveryAttempt: Int = 0
+    /** 恢复相关状态收敛到独立持有者（P2-12 渐进式状态抽离） */
+    private val recoveryState = PlaybackRecoveryState()
+    private var stallRecoveryJob: Job? by recoveryState::stallRecoveryJob
+    private var firstFrameWatchJob: Job? by recoveryState::firstFrameWatchJob
+    private var firstFrameRenderedForRecovery: Boolean by recoveryState::firstFrameRenderedForRecovery
+    private var stallRecoveryAttempt: Int by recoveryState::stallRecoveryAttempt
+    private var stallRecoveryLastAtMs: Long by recoveryState::stallRecoveryLastAtMs
+    private var networkRecoveryAttempt: Int by recoveryState::networkRecoveryAttempt
     internal var loadJob: kotlinx.coroutines.Job? = null
     internal var lastEndedActionAtMs: Long = 0L
     internal var lastHandledEndedPlaybackKey: String? = null
@@ -604,7 +606,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     internal var trace: PlaybackTrace? = null
-    internal var traceFirstFrameLogged: Boolean = false
+    internal var traceFirstFrameLogged: Boolean by recoveryState::traceFirstFrameLogged
 
     internal fun prepareTransientPlaybackExit() {
         val engine = player ?: return
