@@ -549,6 +549,16 @@ internal class IjkPlayerEngine(
 
     private fun ensurePlayer() {
         if (ijk != null) return
+        // 清理历史遗留的 DASH 临时 MPD（blbl_dash_<md5>.mpd），避免 cacheDir 无限累积
+        runCatching {
+            val cacheDir = appContext.cacheDir
+            val now = System.currentTimeMillis()
+            cacheDir.listFiles()?.forEach { f ->
+                if (f.isFile && f.name.startsWith("blbl_dash_") && f.name.endsWith(".mpd") && now - f.lastModified() > 24L * 60 * 60 * 1000) {
+                    f.delete()
+                }
+            }
+        }
         val libLoader = IjkPlayerPlugin.libLoaderOrNull(appContext) ?: throw IjkPluginNotInstalledException()
         runCatching { IjkMediaPlayer.loadLibrariesOnce(libLoader) }
             .onFailure { t ->

@@ -331,6 +331,7 @@ class LivePlayerActivity : BaseActivity() {
                             liveHlsDebugInfo = info
                         },
                         audioBalanceLevel = AudioBalanceLevel.fromPrefValue(prefs.playerAudioBalanceLevel),
+                        liveLowLatency = true,
                     )
             }
         player = engine

@@ -94,6 +94,8 @@ internal class ExoPlayerEngine(
     private val onBytesTransferred: ((kind: DebugStreamKind, bytesTransferred: Long) -> Unit)? = null,
     private val onLiveHlsDebugInfo: ((LiveHlsDebugInfo) -> Unit)? = null,
     audioBalanceLevel: AudioBalanceLevel = AudioBalanceLevel.Off,
+    /** 直播/低延迟场景：使用独立的小缓冲配置，不复用点播 15s/60s */
+    liveLowLatency: Boolean = false,
 ) : BlblPlayerEngine {
     private val appContext: Context = context.applicationContext
     private val seamlessManifestFile: File = File(appContext.cacheDir, "blbl_seamless_dash_${System.identityHashCode(this)}.mpd")
@@ -116,16 +118,33 @@ internal class ExoPlayerEngine(
             .setBackBuffer(20_000, true)
             .build()
 
+    /** 直播/低延迟播放专用：小缓冲，避免沿用点播 15s/60s 配置导致直播延迟过高 */
+    private val liveLoadControl: DefaultLoadControl =
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                2_000, // 最少缓冲 2 秒
+                8_000, // 最多缓冲 8 秒
+                1_000, // 起播缓冲 1 秒
+                2_000, // 重缓冲后至少再缓冲 2 秒
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(0, false)
+            .build()
+
     /** 直播HLS播放列表解析器工厂 */
     private val liveHlsPlaylistParserFactory: HlsPlaylistParserFactory =
         ExtXStartStrippingHlsPlaylistParserFactory(onPlaylistParsed = onLiveHlsDebugInfo)
     private val seamlessQualityController = SeamlessQualitySelectionController()
     private val trackSelector = DefaultTrackSelector(context, SeamlessQualityTrackSelectionFactory(seamlessQualityController))
 
+    /** 实际生效的加载控制器：直播用低延迟小缓冲，点播保留大缓冲 */
+    private val activeLoadControl: DefaultLoadControl =
+        if (liveLowLatency) liveLoadControl else loadControl
+
     /** ExoPlayer实例 */
     val exoPlayer: ExoPlayer =
         ExoPlayer.Builder(context, BlblRenderersFactory(context.applicationContext, volumeBalanceProcessor))
-            .setLoadControl(loadControl)
+            .setLoadControl(activeLoadControl)
             .setTrackSelector(trackSelector)
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .build()
@@ -441,6 +460,8 @@ internal class ExoPlayerEngine(
 
     override fun release() {
         exoPlayer.release()
+        // 无缝 DASH 的临时 MPD 随引擎实例命名，不清理会在 cacheDir 残留
+        runCatching { if (seamlessManifestFile.exists()) seamlessManifestFile.delete() }
     }
 
     override fun addListener(listener: BlblPlayerEngine.Listener) {
